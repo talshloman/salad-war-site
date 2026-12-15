@@ -1,0 +1,95 @@
+// CPU opponent. It only produces the same inputs a player would press, so it
+// can never do anything a human cannot. A seeded RNG keeps tests repeatable.
+(function (SW) {
+  'use strict';
+
+  const LEVELS = {
+    easy: { reaction: 0.5, aggression: 0.35, block: 0.15, special: 0.25, jump: 0.04 },
+    normal: { reaction: 0.3, aggression: 0.55, block: 0.4, special: 0.5, jump: 0.07 },
+    hard: { reaction: 0.16, aggression: 0.75, block: 0.7, special: 0.75, jump: 0.08 },
+  };
+
+  function rng(seed) {
+    let a = seed >>> 0 || 1;
+    return function () {
+      a = (a + 0x6d2b79f5) >>> 0;
+      let t = a;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function create(level, seed) {
+    const L = LEVELS[level] || LEVELS.normal;
+    const rand = rng(seed === undefined ? Date.now() : seed);
+    let timer = 0;
+    let held = { left: false, right: false, down: false };
+
+    function threatened(s, me, opp) {
+      for (const p of s.projectiles) {
+        if (p.owner === me.side) continue;
+        const toward = Math.sign(me.x - p.x) === Math.sign(p.vx);
+        if (toward && Math.abs(me.x - p.x) < 260) return 'shot';
+      }
+      const dist = Math.abs(opp.x - me.x);
+      if ((opp.action === 'attack' || opp.action === 'special') && opp.actionTime < 0.12 && dist < 200) return 'melee';
+      return null;
+    }
+
+    function decide(s, me, opp) {
+      const out = { left: false, right: false, down: false, jumpPressed: false, attackPressed: false, specialPressed: false };
+      if (s.phase !== 'fight' || me.ko || opp.ko) return out;
+      const dx = opp.x - me.x;
+      const dist = Math.abs(dx);
+      const toward = dx >= 0 ? 'right' : 'left';
+      const away = dx >= 0 ? 'left' : 'right';
+      const sp = me.def.special;
+      const ready = me.specialCd <= 0;
+      const contact = (me.def.box.w + opp.def.box.w) / 2 + me.def.punch.reach * 0.7;
+
+      const threat = threatened(s, me, opp);
+      if (threat && rand() < L.block) {
+        if (threat === 'shot' && rand() < 0.4) out.jumpPressed = true;
+        else out.down = true;
+        return out;
+      }
+
+      if (ready && rand() < L.special) {
+        const ranged = sp.kind === 'juice' || sp.kind === 'tears';
+        if ((ranged && dist > 200) || (sp.kind === 'roll' && dist > 140 && dist < 520) || (sp.kind === 'flame' && dist < contact + 40)) {
+          out.specialPressed = true;
+          return out;
+        }
+      }
+
+      if (dist <= contact) {
+        if (rand() < L.aggression) out.attackPressed = true;
+        else if (rand() < 0.5) out.down = true;
+        else out[away] = true;
+      } else {
+        // Low on health: sometimes keep distance instead of charging in.
+        const cautious = me.hp / me.maxHp < 0.3 && rand() < 0.3;
+        out[cautious ? away : toward] = true;
+        if (rand() < L.jump) out.jumpPressed = true;
+      }
+      return out;
+    }
+
+    return {
+      level: level in LEVELS ? level : 'normal',
+      think(s, side, dt) {
+        const me = s.fighters[side];
+        const opp = s.fighters[1 - side];
+        timer -= dt;
+        if (timer > 0) return { left: held.left, right: held.right, down: held.down, jumpPressed: false, attackPressed: false, specialPressed: false };
+        timer = L.reaction * (0.7 + rand() * 0.6);
+        const out = decide(s, me, opp);
+        held = { left: out.left, right: out.right, down: out.down };
+        return out;
+      },
+    };
+  }
+
+  SW.ai = { create, LEVELS };
+})((globalThis.SW = globalThis.SW || {}));

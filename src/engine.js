@@ -1,0 +1,460 @@
+// Pure fight simulation: no DOM, no canvas, no randomness. The same inputs and
+// time steps always give the same result, which is what the tests rely on.
+(function (SW) {
+  'use strict';
+
+  const C = Object.freeze({
+    W: 960,
+    H: 540,
+    GROUND: 470,
+    GRAVITY: 1900,
+    WALL: 30,
+    ROUND_TIME: 60,
+    WINS_NEEDED: 2,
+    MAX_ROUNDS: 5,
+    INTRO_TIME: 1.6,
+    ROUND_END_TIME: 2.4,
+    HITSTUN: 0.3,
+    HITSTOP: 0.06,
+    BLOCK_FACTOR: 0.25,
+    SLOW_FACTOR: 0.55,
+    BURN_DPS: 4,
+    BURN_TICK: 0.5,
+    START_X: [260, 700],
+  });
+
+  const NO_INPUT = Object.freeze({
+    left: false,
+    right: false,
+    down: false,
+    jumpPressed: false,
+    attackPressed: false,
+    specialPressed: false,
+  });
+
+  const ARENAS = ['garden', 'field', 'desert'];
+  const NO_MODS = Object.freeze({ dmg: 1, taken: 1, hp: 1, speed: 1, cd: 1 });
+
+  // Fighters come from the roster; bosses from SW.BOSSES (same shape).
+  function lookup(id) {
+    const def = (SW.FIGHTERS && SW.FIGHTERS[id]) || (SW.BOSSES && SW.BOSSES[id]);
+    if (!def) throw new Error('Unknown fighter: ' + id);
+    return def;
+  }
+
+  // mods: run upgrades and the salad bonus. Missing keys mean "no change".
+  function normMods(m) {
+    const out = { ...NO_MODS };
+    if (m) for (const k of Object.keys(NO_MODS)) if (Number.isFinite(m[k]) && m[k] > 0) out[k] = m[k];
+    return out;
+  }
+
+  function makeFighter(id, side, mods) {
+    const def = lookup(id);
+    const m = normMods(mods);
+    const maxHp = Math.round(def.hp * m.hp);
+    return {
+      mods: m,
+      maxHp,
+      id,
+      def,
+      side,
+      x: C.START_X[side],
+      y: C.GROUND,
+      vx: 0,
+      vy: 0,
+      facing: side === 0 ? 1 : -1,
+      hp: maxHp,
+      onGround: true,
+      action: 'idle',
+      actionTime: 0,
+      hitDone: false,
+      specialFired: false,
+      specialCd: 0,
+      hitstun: 0,
+      flash: 0,
+      burn: 0,
+      burnTick: 0,
+      slow: 0,
+      ko: false,
+      koTime: 0,
+      anim: 0,
+    };
+  }
+
+  function createMatch(opts) {
+    const mods = opts.mods || [];
+    return {
+      fighters: [makeFighter(opts.p1, 0, mods[0]), makeFighter(opts.p2, 1, mods[1])],
+      mods: [normMods(mods[0]), normMods(mods[1])],
+      arena: ARENAS.includes(opts.arena) ? opts.arena : 'garden', // look only
+      winsNeeded: opts.winsNeeded || C.WINS_NEEDED,
+      maxRounds: opts.maxRounds || C.MAX_ROUNDS,
+      projectiles: [],
+      round: 1,
+      scores: [0, 0],
+      phase: 'intro',
+      phaseTime: C.INTRO_TIME,
+      roundTime: C.ROUND_TIME,
+      roundWinner: null,
+      roundReason: null,
+      matchWinner: null,
+      hitstop: 0,
+      time: 0,
+      events: [],
+    };
+  }
+
+  function hurtbox(f) {
+    const b = f.def.box;
+    return { x1: f.x - b.w / 2, x2: f.x + b.w / 2, y1: f.y - b.h, y2: f.y };
+  }
+
+  // A strike zone in front of the fighter, at chest height.
+  function strikebox(f, reach) {
+    const b = f.def.box;
+    const front = f.x + f.facing * (b.w / 2 - 12);
+    const tip = front + f.facing * reach;
+    return { x1: Math.min(front, tip), x2: Math.max(front, tip), y1: f.y - b.h * 0.8, y2: f.y - b.h * 0.2 };
+  }
+
+  function overlaps(a, b) {
+    return a.x1 < b.x2 && a.x2 > b.x1 && a.y1 < b.y2 && a.y2 > b.y1;
+  }
+
+  function circleHitsBox(p, b) {
+    const cx = Math.max(b.x1, Math.min(p.x, b.x2));
+    const cy = Math.max(b.y1, Math.min(p.y, b.y2));
+    return (p.x - cx) ** 2 + (p.y - cy) ** 2 <= p.r * p.r;
+  }
+
+  function clampToArena(f) {
+    const half = f.def.box.w / 2;
+    f.x = Math.max(C.WALL + half, Math.min(C.W - C.WALL - half, f.x));
+  }
+
+  function knockOut(s, f, dir) {
+    if (f.ko) return;
+    f.hp = 0;
+    f.ko = true;
+    f.koTime = 0;
+    f.action = 'ko';
+    f.hitstun = 0;
+    f.burn = 0;
+    f.vx = dir * 220;
+    f.vy = -380;
+    f.onGround = false;
+    s.events.push({ type: 'ko', target: f.side, x: f.x, y: f.y - f.def.box.h / 2 });
+  }
+
+  // srcX: where the blow came from, to decide block direction and knockback.
+  function applyHit(s, attacker, target, hit, srcX) {
+    if (target.ko) return 'none';
+    const dmg = hit.dmg * attacker.mods.dmg * target.mods.taken;
+    const dir = Math.sign(target.x - srcX) || attacker.facing;
+    const facesSource = target.facing === -dir;
+    const hx = target.x - dir * (target.def.box.w / 2);
+    const hy = target.y - target.def.box.h * 0.55;
+
+    if (target.action === 'block' && facesSource) {
+      target.hp = Math.max(0, target.hp - dmg * C.BLOCK_FACTOR);
+      target.vx = dir * 160;
+      s.events.push({ type: 'block', target: target.side, x: hx, y: hy });
+      if (target.hp <= 0) knockOut(s, target, dir);
+      return 'block';
+    }
+
+    target.hp = Math.max(0, target.hp - dmg);
+    target.hitstun = C.HITSTUN;
+    target.action = 'hurt';
+    target.actionTime = 0;
+    target.flash = 0.14;
+    target.vx = dir * hit.knock;
+    if (hit.knock >= 400) {
+      target.vy = -300;
+      target.onGround = false;
+    }
+    if (hit.burn) {
+      target.burn = hit.burn;
+      target.burnTick = 0;
+    }
+    if (hit.slow) target.slow = hit.slow;
+    s.hitstop = C.HITSTOP;
+    s.events.push({ type: 'hit', target: target.side, dmg, x: hx, y: hy, color: attacker.def.color, kind: hit.kind });
+    if (target.hp <= 0) knockOut(s, target, dir);
+    return 'hit';
+  }
+
+  function endAction(f) {
+    f.action = f.onGround ? 'idle' : 'jump';
+    f.actionTime = 0;
+  }
+
+  function updateAttack(s, f, o, dt, mul) {
+    const p = f.def.punch;
+    f.actionTime += dt * mul;
+    const t = f.actionTime;
+    if (!f.hitDone && t >= p.startup && t < p.startup + p.active) {
+      if (overlaps(strikebox(f, p.reach), hurtbox(o))) {
+        f.hitDone = true;
+        applyHit(s, f, o, { dmg: p.dmg, knock: p.knock, kind: 'punch' }, f.x);
+      }
+    }
+    if (t >= p.startup + p.active + p.recovery) endAction(f);
+  }
+
+  function updateSpecial(s, f, o, dt, mul) {
+    const sp = f.def.special;
+    f.actionTime += dt * mul;
+    const t = f.actionTime;
+
+    if (sp.kind === 'juice' || sp.kind === 'tears' || sp.kind === 'wave') {
+      if (!f.specialFired && t >= sp.startup) {
+        f.specialFired = true;
+        s.projectiles.push({
+          owner: f.side,
+          kind: sp.kind,
+          x: f.x + f.facing * (f.def.box.w / 2 + 8),
+          // A wave rolls along the floor: jump over it.
+          y: sp.kind === 'wave' ? C.GROUND - sp.r - 2 : f.y - f.def.box.h * 0.6,
+          vx: f.facing * sp.speed,
+          vy: 0,
+          r: sp.r,
+          life: 2.2,
+          hit: { dmg: sp.dmg, knock: sp.knock, slow: sp.slow, kind: sp.kind },
+        });
+        s.events.push({ type: 'shoot', owner: f.side, kind: sp.kind });
+      }
+    } else if (sp.kind === 'flame') {
+      if (!f.hitDone && t >= sp.startup && t < sp.startup + sp.active) {
+        if (overlaps(strikebox(f, sp.reach), hurtbox(o))) {
+          f.hitDone = true;
+          applyHit(s, f, o, { dmg: sp.dmg, knock: sp.knock, burn: sp.burn, kind: 'flame' }, f.x);
+        }
+      }
+    } else if (sp.kind === 'roll') {
+      if (t >= sp.startup && t < sp.startup + sp.active) {
+        f.vx = f.facing * sp.speed * mul * f.mods.speed;
+        if (!f.hitDone && overlaps(hurtbox(f), hurtbox(o))) {
+          f.hitDone = true;
+          const res = applyHit(s, f, o, { dmg: sp.dmg, knock: sp.knock, kind: 'roll' }, f.x);
+          if (res !== 'none') f.vx = -f.facing * 120; // bounce off
+        }
+      } else if (t >= sp.startup + sp.active) {
+        f.vx -= f.vx * Math.min(1, 10 * dt);
+      }
+    }
+    if (t >= sp.total) endAction(f);
+  }
+
+  function startAttack(s, f) {
+    f.action = 'attack';
+    f.actionTime = 0;
+    f.hitDone = false;
+    if (f.onGround) f.vx = 0;
+    s.events.push({ type: 'swing', owner: f.side });
+  }
+
+  function startSpecial(s, f) {
+    f.action = 'special';
+    f.actionTime = 0;
+    f.hitDone = false;
+    f.specialFired = false;
+    f.specialCd = f.def.special.cd * f.mods.cd;
+    if (f.onGround) f.vx = 0;
+    s.events.push({ type: 'special', owner: f.side, kind: f.def.special.kind });
+  }
+
+  function updateFighter(s, f, o, input, dt) {
+    const d = f.def;
+    f.anim += dt;
+    if (f.flash > 0) f.flash = Math.max(0, f.flash - dt);
+    if (f.specialCd > 0) f.specialCd = Math.max(0, f.specialCd - dt);
+    if (f.slow > 0) f.slow = Math.max(0, f.slow - dt);
+    const mul = f.slow > 0 ? C.SLOW_FACTOR : 1;
+    if (s.phase !== 'fight') input = NO_INPUT;
+
+    if (f.ko) {
+      f.koTime += dt;
+      if (f.onGround) f.vx -= f.vx * Math.min(1, 6 * dt);
+    } else if (f.hitstun > 0) {
+      f.hitstun -= dt;
+      f.vx -= f.vx * Math.min(1, 6 * dt);
+      if (f.hitstun <= 0) {
+        f.hitstun = 0;
+        endAction(f);
+      }
+    } else if (f.action === 'attack') {
+      updateAttack(s, f, o, dt, mul);
+    } else if (f.action === 'special') {
+      updateSpecial(s, f, o, dt, mul);
+    } else {
+      if (input.down && f.onGround) {
+        f.action = 'block';
+        f.vx -= f.vx * Math.min(1, 10 * dt);
+      } else {
+        const dir = (input.right ? 1 : 0) - (input.left ? 1 : 0);
+        f.vx = dir * d.speed * mul * f.mods.speed;
+        if (input.jumpPressed && f.onGround) {
+          f.vy = -d.jump * (f.slow > 0 ? 0.85 : 1);
+          f.onGround = false;
+          s.events.push({ type: 'jump', owner: f.side });
+        }
+        f.action = !f.onGround ? 'jump' : dir !== 0 ? 'walk' : 'idle';
+        if (input.attackPressed) startAttack(s, f);
+        else if (input.specialPressed && f.specialCd <= 0) startSpecial(s, f);
+      }
+      if (f.onGround && !o.ko && f.action !== 'attack' && f.action !== 'special') {
+        f.facing = o.x >= f.x ? 1 : -1;
+      }
+    }
+
+    // Burn: damage over time, only while the round is live.
+    if (f.burn > 0 && !f.ko && s.phase === 'fight') {
+      f.burn = Math.max(0, f.burn - dt);
+      f.burnTick += dt;
+      if (f.burnTick >= C.BURN_TICK) {
+        f.burnTick -= C.BURN_TICK;
+        f.hp = Math.max(0, f.hp - C.BURN_DPS * C.BURN_TICK * f.mods.taken);
+        s.events.push({ type: 'burn', target: f.side, x: f.x, y: f.y - d.box.h * 0.7 });
+        if (f.hp <= 0) knockOut(s, f, -f.facing);
+      }
+    }
+
+    // Physics.
+    f.vy += C.GRAVITY * dt;
+    f.x += f.vx * dt;
+    f.y += f.vy * dt;
+    if (f.y >= C.GROUND) {
+      if (!f.onGround && f.vy > 0) s.events.push({ type: 'land', owner: f.side });
+      f.y = C.GROUND;
+      f.vy = 0;
+      f.onGround = true;
+      if (f.action === 'jump') f.action = 'idle';
+    } else {
+      f.onGround = false;
+    }
+    clampToArena(f);
+  }
+
+  // Bodies may not overlap; push both apart, then fix anyone shoved into a wall.
+  function separate(a, b) {
+    if (a.ko || b.ko) return;
+    const minD = ((a.def.box.w + b.def.box.w) / 2) * 0.86;
+    const tall = Math.min(a.def.box.h, b.def.box.h) * 0.6;
+    for (let pass = 0; pass < 2; pass++) {
+      const dx = b.x - a.x;
+      if (Math.abs(dx) >= minD || Math.abs(a.y - b.y) >= tall) return;
+      const sign = dx > 0 ? 1 : dx < 0 ? -1 : a.side === 0 ? 1 : -1;
+      const push = (minD - Math.abs(dx)) / 2;
+      a.x -= sign * push;
+      b.x += sign * push;
+      clampToArena(a);
+      clampToArena(b);
+    }
+  }
+
+  function updateProjectiles(s, dt) {
+    for (const p of s.projectiles) {
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.life -= dt;
+      const target = s.fighters[1 - p.owner];
+      if (!p.dead && !target.ko && circleHitsBox(p, hurtbox(target))) {
+        applyHit(s, s.fighters[p.owner], target, p.hit, p.x - Math.sign(p.vx) * 100);
+        p.dead = true;
+      }
+      if (p.life <= 0 || p.x < -60 || p.x > C.W + 60) p.dead = true;
+    }
+    // Opposing shots cancel each other out.
+    for (const a of s.projectiles) {
+      for (const b of s.projectiles) {
+        if (a === b || a.dead || b.dead || a.owner === b.owner) continue;
+        if ((a.x - b.x) ** 2 + (a.y - b.y) ** 2 <= (a.r + b.r) ** 2) {
+          a.dead = b.dead = true;
+          s.events.push({ type: 'clash', x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+        }
+      }
+    }
+    s.projectiles = s.projectiles.filter((p) => !p.dead);
+  }
+
+  function endRound(s, winner, reason) {
+    s.phase = 'roundEnd';
+    s.phaseTime = C.ROUND_END_TIME;
+    s.roundWinner = winner;
+    s.roundReason = reason;
+    if (winner !== null) s.scores[winner]++;
+    if (winner !== null && s.scores[winner] >= s.winsNeeded) s.matchWinner = winner;
+    else if (s.round >= s.maxRounds) {
+      s.matchWinner = s.scores[0] === s.scores[1] ? 'draw' : s.scores[0] > s.scores[1] ? 0 : 1;
+    }
+    s.events.push({ type: 'roundEnd', winner, reason });
+  }
+
+  function startRound(s) {
+    s.round++;
+    s.fighters = s.fighters.map((f) => makeFighter(f.id, f.side, s.mods[f.side]));
+    s.projectiles = [];
+    s.phase = 'intro';
+    s.phaseTime = C.INTRO_TIME;
+    s.roundTime = C.ROUND_TIME;
+    s.roundWinner = null;
+    s.roundReason = null;
+    s.events.push({ type: 'roundStart', round: s.round });
+  }
+
+  // inputs: [p1Input, p2Input]. Returns this step's events.
+  function step(s, inputs, dt) {
+    s.events = [];
+    if (s.phase === 'matchEnd') {
+      for (const f of s.fighters) updateFighter(s, f, s.fighters[1 - f.side], NO_INPUT, dt);
+      return s.events;
+    }
+    if (s.hitstop > 0) {
+      s.hitstop = Math.max(0, s.hitstop - dt);
+      return s.events;
+    }
+    s.time += dt;
+
+    if (s.phase === 'intro') {
+      s.phaseTime -= dt;
+      if (s.phaseTime <= 0) {
+        s.phase = 'fight';
+        s.events.push({ type: 'fight', round: s.round });
+      }
+    }
+
+    const [a, b] = s.fighters;
+    updateFighter(s, a, b, inputs[0] || NO_INPUT, dt);
+    updateFighter(s, b, a, inputs[1] || NO_INPUT, dt);
+    separate(a, b);
+    updateProjectiles(s, dt);
+
+    if (s.phase === 'fight') {
+      s.roundTime = Math.max(0, s.roundTime - dt);
+      const down0 = a.hp <= 0;
+      const down1 = b.hp <= 0;
+      if (down0 || down1) {
+        endRound(s, down0 && down1 ? null : down0 ? 1 : 0, 'ko');
+      } else if (s.roundTime <= 0) {
+        const r0 = a.hp / a.maxHp;
+        const r1 = b.hp / b.maxHp;
+        endRound(s, Math.abs(r0 - r1) < 1e-9 ? null : r0 > r1 ? 0 : 1, 'time');
+      }
+    } else if (s.phase === 'roundEnd') {
+      s.phaseTime -= dt;
+      if (s.phaseTime <= 0) {
+        if (s.matchWinner !== null) {
+          s.phase = 'matchEnd';
+          s.events.push({ type: 'matchEnd', winner: s.matchWinner });
+        } else {
+          startRound(s);
+        }
+      }
+    }
+    return s.events;
+  }
+
+  SW.engine = { C, ARENAS, NO_INPUT, NO_MODS, createMatch, step, hurtbox, strikebox, overlaps, lookup };
+})((globalThis.SW = globalThis.SW || {}));

@@ -1,0 +1,82 @@
+// Saved state on this device: settings, the run in progress, simple stats.
+// One versioned object, so a future update can migrate old saves instead of
+// breaking them. Works with any localStorage-like object (tests pass a fake).
+(function (SW) {
+  'use strict';
+
+  const KEY = 'salad-war:save';
+  const VERSION = 1;
+  const LEVELS = ['easy', 'normal', 'hard'];
+
+  function defaults() {
+    return {
+      v: VERSION,
+      settings: { lang: 'he', muted: false, level: 'normal', analytics: true },
+      run: null,
+      stats: { runsStarted: 0, runsWon: 0, runsLost: 0, fightsWon: 0, bestLevel: null },
+    };
+  }
+
+  function count(n) {
+    return Number.isInteger(n) && n >= 0 ? n : 0;
+  }
+
+  // Build a clean state from whatever was stored. Unknown or damaged parts
+  // fall back to defaults; nothing here can throw on bad input.
+  function migrate(raw, legacy) {
+    const out = defaults();
+    let data = null;
+    try {
+      data = typeof raw === 'string' ? JSON.parse(raw) : raw;
+    } catch (e) {
+      data = null;
+    }
+    if (!data || typeof data !== 'object' || data.v !== VERSION) {
+      // Version 0: the first release kept two loose keys.
+      if (legacy) {
+        if (LEVELS.includes(legacy.level)) out.settings.level = legacy.level;
+        if (legacy.muted === '1') out.settings.muted = true;
+      }
+      return out;
+    }
+    const s = data.settings || {};
+    if (SW.i18n && SW.i18n.LANGS.includes(s.lang)) out.settings.lang = s.lang;
+    if (typeof s.muted === 'boolean') out.settings.muted = s.muted;
+    if (typeof s.analytics === 'boolean') out.settings.analytics = s.analytics;
+    if (LEVELS.includes(s.level)) out.settings.level = s.level;
+    out.run = data.run && SW.run ? SW.run.restore(data.run) : null;
+    const st = data.stats || {};
+    for (const k of ['runsStarted', 'runsWon', 'runsLost', 'fightsWon']) out.stats[k] = count(st[k]);
+    if (LEVELS.includes(st.bestLevel)) out.stats.bestLevel = st.bestLevel;
+    return out;
+  }
+
+  function safeGet(store, key) {
+    try {
+      return store ? store.getItem(key) : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function load(store) {
+    const legacy = { level: safeGet(store, 'salad-war:level'), muted: safeGet(store, 'salad-war:muted') };
+    return migrate(safeGet(store, KEY), legacy);
+  }
+
+  function save(store, state) {
+    try {
+      if (store) store.setItem(KEY, JSON.stringify(state));
+      return true;
+    } catch (e) {
+      return false; // private mode or full storage: the game keeps running
+    }
+  }
+
+  function rankLevel(a, b) {
+    if (!a) return b;
+    return LEVELS.indexOf(b) > LEVELS.indexOf(a) ? b : a;
+  }
+
+  SW.storage = { KEY, VERSION, defaults, migrate, load, save, rankLevel };
+})((globalThis.SW = globalThis.SW || {}));

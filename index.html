@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src-elem 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data:; connect-src https://cloud.umami.is; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#EEF5D6">
+<title>מלחמת הסלט</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<main id="app">
+
+  <section id="screen-menu" class="screen" aria-labelledby="menu-title">
+    <div class="hero" id="menu-hero"></div>
+    <h1 id="menu-title" data-i18n="app.title">מלחמת הסלט</h1>
+    <p class="lead" data-i18n="menu.lead"></p>
+    <div class="menu-buttons">
+      <button type="button" class="btn btn-primary" data-action="run-continue-saved" id="btn-continue" hidden></button>
+      <button type="button" class="btn btn-primary" data-action="run-new" data-i18n="menu.run"></button>
+      <button type="button" class="btn" data-action="mode-1p" data-i18n="menu.quick"></button>
+      <button type="button" class="btn" data-action="mode-2p" data-i18n="menu.twoP"></button>
+      <button type="button" class="btn btn-ghost" data-action="help" data-i18n="menu.help"></button>
+    </div>
+    <fieldset class="difficulty">
+      <legend data-i18n="menu.level"></legend>
+      <label><input type="radio" name="level" value="easy"> <span data-i18n="level.easy"></span></label>
+      <label><input type="radio" name="level" value="normal" checked> <span data-i18n="level.normal"></span></label>
+      <label><input type="radio" name="level" value="hard"> <span data-i18n="level.hard"></span></label>
+    </fieldset>
+    <p class="hint" id="menu-record" hidden></p>
+    <div class="row">
+      <button type="button" class="chip-btn" data-action="mute" aria-pressed="false"></button>
+      <button type="button" class="chip-btn" data-action="stats" aria-pressed="true" data-i18n-aria="stats.aria" hidden></button>
+      <button type="button" class="chip-btn" data-action="lang" data-i18n="lang.other" data-i18n-aria="lang.otherAria"></button>
+    </div>
+  </section>
+
+  <section id="screen-select" class="screen" aria-labelledby="select-title" hidden>
+    <h2 id="select-title"></h2>
+    <p class="hint" id="select-hint"></p>
+    <div class="roster" id="roster"></div>
+    <div class="row">
+      <button type="button" class="btn btn-ghost" data-action="random" data-i18n="select.random"></button>
+      <button type="button" class="btn btn-ghost" data-action="back" data-i18n="common.back"></button>
+    </div>
+  </section>
+
+  <section id="screen-run" class="screen" aria-labelledby="run-title" hidden>
+    <p class="run-progress" id="run-progress"></p>
+    <h2 id="run-title"></h2>
+    <p class="hint" id="run-hint"></p>
+    <div class="run-layout">
+      <div class="choices" id="run-choices"></div>
+      <aside class="card bowl-card" aria-labelledby="bowl-title">
+        <h3 id="bowl-title" data-i18n="run.bowl"></h3>
+        <div class="bowl" id="run-bowl"></div>
+        <div class="flavors" id="run-flavors"></div>
+        <h3 data-i18n="run.seasonings"></h3>
+        <div class="seasoning-list" id="run-seasonings"></div>
+        <p class="boss-line" id="run-boss"></p>
+        <p class="mult-line" id="run-mult"></p>
+      </aside>
+    </div>
+    <div class="row">
+      <button type="button" class="btn btn-ghost" data-action="run-abandon" id="btn-abandon"></button>
+      <button type="button" class="btn btn-ghost" data-action="menu" data-i18n="common.menu"></button>
+    </div>
+  </section>
+
+  <section id="screen-help" class="screen" aria-labelledby="help-title" hidden>
+    <h2 id="help-title" data-i18n="menu.help"></h2>
+    <p class="hint" data-i18n="help.goal"></p>
+    <div class="help-grid" id="help-grid"></div>
+    <button type="button" class="btn btn-primary" data-action="back" data-i18n="common.back"></button>
+  </section>
+
+  <section id="screen-game" class="screen screen-game" data-i18n-aria="arena.label" hidden>
+    <div class="stage" id="stage">
+      <canvas id="game" role="img" tabindex="-1" data-i18n-aria="arena.label"></canvas>
+      <div class="game-btns">
+        <button type="button" data-action="pause" data-i18n-aria="game.pause" title="Esc">❚❚</button>
+        <button type="button" data-action="howto" data-i18n-aria="menu.help" title="H">?</button>
+      </div>
+      <div class="touch" id="touch" hidden>
+        <div class="pad">
+          <button type="button" data-key="KeyA" data-i18n-aria="touch.left">◀</button>
+          <button type="button" data-key="KeyS" data-i18n-aria="touch.block">🛡</button>
+          <button type="button" data-key="KeyD" data-i18n-aria="touch.right">▶</button>
+        </div>
+        <div class="pad">
+          <button type="button" data-key="KeyW" data-i18n-aria="touch.jump">⤒</button>
+          <button type="button" data-key="KeyQ" class="big" data-i18n-aria="touch.attack">👊</button>
+          <button type="button" data-key="KeyE" class="big special" data-i18n-aria="touch.special">★</button>
+        </div>
+      </div>
+      <div class="overlay" id="overlay-pause" role="dialog" aria-modal="true" aria-labelledby="pause-title" hidden>
+        <div class="card dialog">
+          <h2 id="pause-title" data-i18n="pause.title"></h2>
+          <button type="button" class="btn btn-primary" data-action="resume" data-i18n="pause.resume"></button>
+          <button type="button" class="btn" data-action="restart" data-i18n="pause.restart"></button>
+          <button type="button" class="btn btn-ghost" data-action="menu" data-i18n="common.menu"></button>
+        </div>
+      </div>
+      <div class="overlay" id="overlay-howto" role="dialog" aria-modal="true" aria-labelledby="howto-title" hidden>
+        <div class="card dialog howto">
+          <h2 id="howto-title" data-i18n="menu.help"></h2>
+          <div id="howto-body"></div>
+          <button type="button" class="btn btn-primary" data-action="resume" data-i18n="howto.back"></button>
+        </div>
+      </div>
+      <div class="overlay" id="overlay-result" role="dialog" aria-modal="true" aria-labelledby="result-title" hidden>
+        <div class="card dialog">
+          <div class="result-art" id="result-art"></div>
+          <h2 id="result-title"></h2>
+          <p id="result-sub"></p>
+          <button type="button" class="btn btn-primary" data-action="run-next" id="res-continue" data-i18n="common.continue"></button>
+          <button type="button" class="btn btn-primary" data-action="restart" id="res-again" data-i18n="result.again"></button>
+          <button type="button" class="btn" data-action="reselect" id="res-reselect" data-i18n="result.reselect"></button>
+          <button type="button" class="btn btn-ghost" data-action="menu" data-i18n="common.menu"></button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="rotate-hint" aria-hidden="true"><span data-i18n="rotate"></span> 📱↻</div>
+  <p class="sr-only" aria-live="polite" id="announcer"></p>
+</main>
+
+<script src="src/config.js"></script>
+<script src="src/data.js"></script>
+<script src="src/art.js"></script>
+<script src="src/engine.js"></script>
+<script src="src/ai.js"></script>
+<script src="src/i18n.js"></script>
+<script src="src/run.js"></script>
+<script src="src/storage.js"></script>
+<script src="src/log.js"></script>
+<script src="src/analytics.js"></script>
+<script src="src/audio.js"></script>
+<script src="src/input.js"></script>
+<script src="src/render.js"></script>
+<script src="src/main.js"></script>
+</body>
+</html>
