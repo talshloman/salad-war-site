@@ -495,6 +495,10 @@
           }
           break;
         }
+        case 'armor':
+          SW.audio.play('block');
+          renderer.callout(e.target, t('callout.armor'), '#BFE3A0');
+          break;
         case 'parry':
           SW.audio.play('parry');
           renderer.callout(e.target, t('callout.parry'), '#7FDBFF');
@@ -625,6 +629,7 @@
       <li>${t('help.tip.combo')}</li>
       <li>${t('help.tip.parry')}</li>
       <li>${t('help.tip.counter')}</li>
+      <li>${t('help.tip.armor')}</li>
       <li>${t('help.tip.special')}</li>
       <li>${t('help.tip.time')}</li>
       <li>${keys}</li>

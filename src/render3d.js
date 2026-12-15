@@ -644,6 +644,9 @@
             cam.zoom = Math.max(cam.zoom, 0.45);
             cam.zoomX = wx(e.x);
           }
+        } else if (e.type === 'armor') {
+          burst(e.x, e.y, '#BFE3A0', 14, 280, 6);
+          kick(0.04, 0.1);
         } else if (e.type === 'parry') {
           burst(e.x, e.y, '#7FDBFF', 22, 360, 6, 0);
           burst(e.x, e.y, '#FFFFFF', 12, 240, 5, 0);

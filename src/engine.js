@@ -200,6 +200,17 @@
       return 'block';
     }
 
+    // Armor: a plain punch hurts (as a counter hit would) but does not stop the wind-up.
+    // Finishers and specials still do.
+    if (target.def.punch.armor && hit.kind === 'punch' && target.action === 'attack' && target.actionTime < target.def.punch.startup) {
+      const took = dmg * C.COUNTER_DMG;
+      target.hp = Math.max(0, target.hp - took);
+      target.flash = 0.14;
+      s.events.push({ type: 'armor', target: target.side, dmg: took, x: hx, y: hy });
+      if (target.hp <= 0) knockOut(s, target, dir);
+      return 'armor';
+    }
+
     // Combo: hits that land before the target recovers. Each one does a bit less.
     target.combo = target.hitstun > 0 ? target.combo + 1 : 1;
     const scale = Math.max(C.COMBO_MIN, Math.pow(C.COMBO_SCALE, target.combo - 1));

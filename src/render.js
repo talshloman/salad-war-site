@@ -150,6 +150,9 @@
           const big = e.kind === 'roll' || e.kind === 'finisher';
           burst(e.x, e.y, e.color, big ? 20 : 12, big ? 380 : 320, 7);
           kick(big ? 10 : e.counter ? 7 : 5, big ? 0.2 : 0.15);
+        } else if (e.type === 'armor') {
+          burst(e.x, e.y, '#BFE3A0', 10, 240, 6);
+          kick(3, 0.1);
         } else if (e.type === 'parry') {
           burst(e.x, e.y, '#7FDBFF', 16, 340, 6, 0);
           burst(e.x, e.y, '#FFFFFF', 10, 220, 5, 0);
