@@ -10,6 +10,8 @@
 
 * { box-sizing: border-box; }
 
+html { -webkit-tap-highlight-color: transparent; } /* buttons show the press themselves */
+
 html, body {
   margin: 0;
   height: 100%;
@@ -91,6 +93,18 @@ h3 { margin: 0 0 8px; font-size: 22px; }
   padding: 6px 16px;
   cursor: pointer;
   color: var(--ink);
+}
+
+.chip-install { background: var(--accent); font-weight: 700; }
+#install-help:not([open]) { display: none; }
+#install-help { margin: auto; color: var(--ink); max-width: min(460px, 92vw); max-height: 94vh; overflow-y: auto; }
+#install-help::backdrop { background: rgba(43, 33, 24, 0.45); }
+#install-help ol { margin: 0; padding-inline-start: 24px; text-align: start; font-size: 18px; line-height: 1.5; }
+@media (max-height: 420px) {
+  #install-help { max-width: 92vw; padding: 10px 16px; gap: 8px; }
+  #install-help h2 { font-size: 22px; margin: 0; }
+  #install-help ol { font-size: 15px; line-height: 1.4; }
+  #install-help .btn { font-size: 16px; padding: 6px 14px; }
 }
 
 .difficulty {
@@ -493,4 +507,19 @@ kbd {
   .menu-main .menu-buttons, .menu-main .row { gap: 6px; }
   .menu-main .btn { font-size: 15px; padding: 4px 10px; }
   .menu-main .chip-btn { font-size: 12px; padding: 2px 8px; }
+}
+
+.touch-key { min-width: 40px; border-radius: 999px; }
+
+/* Small tablets held sideways: everything up to the buttons, without scrolling. */
+@media (min-height: 521px) and (max-height: 740px) and (orientation: landscape) and (min-width: 900px) {
+  .screen:not(.screen-game) { gap: 10px; padding-top: 12px; padding-bottom: 12px; }
+  #screen-select .hint, #screen-run .hint { font-size: 16px; }
+  #screen-select h2, #screen-run h2 { font-size: 30px; }
+  .fighter { padding: 10px; gap: 3px; border-radius: 24px; }
+  .fighter svg { width: 100px; }
+  .fighter .name { font-size: 22px; }
+  .fighter .tag { font-size: 14px; }
+  .fighter .ability { font-size: 14px; line-height: 1.25; }
+  #screen-select .btn, #screen-run .btn { font-size: 18px; padding: 8px 22px; }
 }

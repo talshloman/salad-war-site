@@ -17,7 +17,7 @@
 <link rel="alternate" hreflang="en" href="https://talshloman.github.io/salad-war-site/en/">
 <link rel="alternate" hreflang="x-default" href="https://talshloman.github.io/salad-war-site/en/">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link rel="manifest" href="manifest.webmanifest">
+<link rel="manifest" href="manifest-en.webmanifest">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Salad War">
 <meta property="og:title" content="Salad War – Free Browser Fighting Game, No Download">
@@ -63,6 +63,7 @@
     </fieldset>
     <p class="hint" id="menu-record" hidden></p>
     <div class="row">
+      <button type="button" class="chip-btn chip-install" data-action="install" id="btn-install" data-i18n="install.button" hidden>⬇ Install the game</button>
       <button type="button" class="chip-btn" data-action="mute" aria-pressed="false"></button>
       <button type="button" class="chip-btn" data-action="gfx" aria-pressed="false"></button>
       <button type="button" class="chip-btn" data-action="speed"></button>
@@ -161,6 +162,16 @@
     </div>
   </section>
 
+  <dialog class="card dialog" id="install-help" aria-labelledby="install-title">
+    <h2 id="install-title" data-i18n="install.iosTitle">Install on iPhone or iPad</h2>
+    <ol>
+      <li data-i18n="install.ios1">Tap the Share button in the browser: a square with an arrow up. Not there? Look in the three dots menu.</li>
+      <li data-i18n="install.ios2">Choose &quot;Add to Home Screen&quot;.</li>
+      <li data-i18n="install.ios3">Tap &quot;Add&quot;. The game appears next to your other apps.</li>
+    </ol>
+    <button type="button" class="btn btn-primary" data-action="install-close" data-i18n="install.close">Got it</button>
+  </dialog>
+
   <div class="rotate-hint" aria-hidden="true"><span data-i18n="rotate">Turn your device sideways</span> 📱↻</div>
   <p class="sr-only" aria-live="polite" id="announcer"></p>
 </main>
@@ -181,6 +192,7 @@
 <script src="src/worlds3d.js"></script>
 <script src="src/render3d.js"></script>
 <script src="src/graphics.js"></script>
+<script src="src/install.js"></script>
 <script src="src/main.js"></script>
 </body>
 </html>

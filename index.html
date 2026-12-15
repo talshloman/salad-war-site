@@ -62,6 +62,7 @@
     </fieldset>
     <p class="hint" id="menu-record" hidden></p>
     <div class="row">
+      <button type="button" class="chip-btn chip-install" data-action="install" id="btn-install" data-i18n="install.button" hidden>⬇ התקנת המשחק</button>
       <button type="button" class="chip-btn" data-action="mute" aria-pressed="false"></button>
       <button type="button" class="chip-btn" data-action="gfx" aria-pressed="false"></button>
       <button type="button" class="chip-btn" data-action="speed"></button>
@@ -160,6 +161,16 @@
     </div>
   </section>
 
+  <dialog class="card dialog" id="install-help" aria-labelledby="install-title">
+    <h2 id="install-title" data-i18n="install.iosTitle">התקנה באייפון ובאייפד</h2>
+    <ol>
+      <li data-i18n="install.ios1">לוחצים על כפתור השיתוף בדפדפן: ריבוע עם חץ למעלה. לא רואים אותו? הוא בתפריט שלוש הנקודות.</li>
+      <li data-i18n="install.ios2">בוחרים &quot;הוספה למסך הבית&quot;.</li>
+      <li data-i18n="install.ios3">לוחצים &quot;הוספה&quot;. המשחק יופיע ליד שאר האפליקציות.</li>
+    </ol>
+    <button type="button" class="btn btn-primary" data-action="install-close" data-i18n="install.close">הבנתי</button>
+  </dialog>
+
   <div class="rotate-hint" aria-hidden="true"><span data-i18n="rotate">סובבו את המכשיר לרוחב</span> 📱↻</div>
   <p class="sr-only" aria-live="polite" id="announcer"></p>
 </main>
@@ -180,6 +191,7 @@
 <script src="src/worlds3d.js"></script>
 <script src="src/render3d.js"></script>
 <script src="src/graphics.js"></script>
+<script src="src/install.js"></script>
 <script src="src/main.js"></script>
 </body>
 </html>

@@ -110,6 +110,7 @@
     cont.hidden = !live;
     if (live) cont.textContent = `${t('menu.continue')} · ${name(r.fighter)} · ${t('run.progress', { n: Math.min(r.fightsWon + 1, r.fightsTotal), total: r.fightsTotal })}`;
     const rec = $('#menu-record');
+    document.querySelector('[data-action="mode-2p"]').hidden = touchOnly(); // two players need a keyboard
     rec.hidden = !state.stats.runsWon;
     rec.textContent = t('menu.record', { n: state.stats.runsWon });
   }
@@ -140,6 +141,16 @@
     gfxLabel();
   }
 
+  let installer = null;
+  let installWay = null; // 'prompt' | 'ios' | null: not possible, or done already
+
+  function offerInstall(way) {
+    const b = $('#btn-install');
+    if (!way && document.activeElement === b) $('#screen-menu button:not([hidden])').focus();
+    installWay = way;
+    b.hidden = !way;
+  }
+
   async function setGraphics(mode, quiet) {
     const me = ++asked;
     if (!quiet) {
@@ -149,6 +160,7 @@
     const want = mode === 'auto' ? SW.graphics.auto({ ...SW.graphics.device(), slow: state.settings.slow3d }) : mode;
     const next = want === '3d' ? await load3d() : null;
     if (me !== asked) return; // changed again while loading
+    if (next && installer) installer.keep3d();
     if (!quiet) log.event('graphics_set', { mode, used: next ? '3d' : '2d' });
     if (currentScreen === 'game') waiting = { next };
     else drawWith(next);
@@ -726,6 +738,17 @@
     return groups.join(` ${t('keys.or')} `);
   }
 
+  // A phone or tablet with no keyboard. One key press on a real keyboard is the proof that there is one.
+  let sawKeyboard = false;
+  const touchOnly = () => !sawKeyboard && matchMedia('(pointer: coarse)').matches;
+
+  // The same buttons as on the screen during a fight.
+  const TOUCH_ICONS = { left: '◀', right: '▶', jump: '⤒', down: '🛡', attack: '👊', special: '★' };
+  function touchTable() {
+    const rows = KEY_ROWS.map(([label, ...acts]) => `<tr><th scope="row">${t(label)}</th><td><span dir="ltr">${acts.map((a) => `<kbd class="touch-key">${TOUCH_ICONS[a]}</kbd>`).join(' ')}</span></td></tr>`).join('');
+    return `<table>${rows}</table>`;
+  }
+
   function keyTable(maps) {
     const head = maps.length > 1 ? `<tr><td></td>${maps.map(([n]) => `<th scope="col">${n}</th>`).join('')}</tr>` : '';
     const rows = KEY_ROWS.map(([label, ...acts]) => `<tr><th scope="row">${t(label)}</th>${maps.map(([, m]) => `<td>${keysCell(m, acts)}</td>`).join('')}</tr>`).join('');
@@ -745,7 +768,7 @@
       <li>${t('help.tip.special')}</li>
       <li>${t('help.tip.time')}</li>
       <li>${t('help.tip.worlds')}</li>
-      <li>${keys}</li>
+      ${touchOnly() ? '' : `<li>${keys}</li>`}
       <li>${t('help.tip.access', { r: '<kbd>R</kbd>' })}</li>
     </ul>`;
   }
@@ -753,8 +776,8 @@
   function buildHelp() {
     const M = SW.input.MAPS;
     $('#help-grid').innerHTML =
-      `<div class="card"><h3>${t('help.solo')}</h3>${keyTable([['', M.solo]])}</div>` +
-      `<div class="card"><h3>${t('help.duo')}</h3>${keyTable([[t('who.p1'), M.p1], [t('who.p2'), M.p2]])}</div>` +
+      `<div class="card"><h3>${t('help.solo')}</h3>${touchOnly() ? touchTable() : keyTable([['', M.solo]])}</div>` +
+      (touchOnly() ? '' : `<div class="card"><h3>${t('help.duo')}</h3>${keyTable([[t('who.p1'), M.p1], [t('who.p2'), M.p2]])}</div>`) +
       `<div class="card"><h3>${t('help.runTitle')}</h3><ul>${[1, 2, 3, 4].map((i) => `<li>${t('help.run.' + i)}</li>`).join('')}</ul></div>` +
       `<div class="card"><h3>${t('help.tips')}</h3>${tipsHtml()}</div>` +
       `<div class="card card-wide"><h3>${t('help.privacyTitle')}</h3><p>${t('help.privacy')}</p></div>`;
@@ -771,7 +794,7 @@
           .map((f, i) => `<div class="special-card" style="background:${f.def.chip}"><b>${esc(name(f.id))} (${who[i]})</b>${esc(ability(f.id))}</div>`)
           .join('')}</div>`
       : '';
-    return keyTable(maps) + specials + tipsHtml();
+    return (touchOnly() ? touchTable() : keyTable(maps)) + specials + tipsHtml();
   }
 
   // While a dialog is open, everything behind it is out of reach (Tab, touch, screen readers).
@@ -791,8 +814,9 @@
     $('#overlay-howto').hidden = !(p && which === 'howto');
     syncDialogs();
     SW.input.reset();
-    if (p) $(`#overlay-${which} .btn-primary`).focus();
+    if (p) $(`#overlay-${which} .btn-primary`).focus({ preventScroll: true });
     else $('#game').focus({ preventScroll: true });
+    $('#overlay-howto .dialog').scrollTop = 0; // the button is at the end, the keys are at the start
   }
 
   function loop(now) {
@@ -883,6 +907,13 @@
       case 'gfx':
         setGraphics(renderer.is3d ? '2d' : '3d');
         break;
+      case 'install':
+        if (installWay === 'ios') $('#install-help').showModal();
+        else installer.install();
+        break;
+      case 'install-close':
+        $('#install-help').close();
+        break;
       case 'speed':
         nextSpeed();
         break;
@@ -932,6 +963,7 @@
   function init() {
     SW.i18n.setLang(state.settings.lang);
     renderer = SW.render.create($('#game'));
+    installer = SW.install.start({ onChange: offerInstall, onInstalled: () => log.event('installed') });
     if (state.settings.graphics === '3d') setGraphics('3d', true);
     else if (state.settings.graphics === 'auto') {
       // After the menu is up, so the larger download does not delay it.
@@ -964,6 +996,10 @@
     });
 
     window.addEventListener('keydown', (e) => {
+      if (!sawKeyboard && /^(Key|Arrow|Digit)/.test(e.code)) {
+        sawKeyboard = true;
+        refreshMenu();
+      }
       if (e.code === 'KeyM' && !e.repeat) setMuted(!SW.audio.isMuted());
       if (e.code === 'KeyR' && !e.repeat && !e.ctrlKey && !e.metaKey && currentScreen === 'game' && app.match && $('#overlay-result').hidden) sayHealth();
       if (currentScreen === 'game' && (e.code === 'Escape' || e.code === 'KeyP' || e.code === 'KeyH')) {
