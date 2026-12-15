@@ -94,7 +94,8 @@
     }
 
     // ---------- the world: a garden inside a giant salad ----------
-    function buildWorld() {
+    function buildGarden() {
+      const root = new T.Group();
       const sky = canvasTexture(4, 256, (g, w, h) => {
         const grad = g.createLinearGradient(0, 0, 0, h);
         grad.addColorStop(0, '#8ED1F5');
@@ -103,24 +104,22 @@
         g.fillStyle = grad;
         g.fillRect(0, 0, w, h);
       });
-      scene.background = sky;
-      scene.fog = new T.Fog('#E4F2E4', 18, 46);
 
-      scene.add(new T.HemisphereLight('#E8F6FF', '#6B8E4E', 1.15));
+      root.add(new T.HemisphereLight('#E8F6FF', '#6B8E4E', 1.15));
       const sun = new T.DirectionalLight('#FFF3D6', 1.9);
       sun.position.set(4, 9, 6);
       sun.castShadow = true;
       sun.shadow.mapSize.set(touch ? 512 : 1024, touch ? 512 : 1024);
       Object.assign(sun.shadow.camera, { left: -7, right: 7, top: 5, bottom: -3, near: 1, far: 25 });
       sun.shadow.bias = -0.0015;
-      scene.add(sun);
+      root.add(sun);
 
       // Grass.
       const ground = new T.Mesh(new T.CircleGeometry(60, 48), toon('#8CC665'));
       ground.rotation.x = -Math.PI / 2;
       ground.position.y = -0.21;
       ground.receiveShadow = true;
-      scene.add(ground);
+      root.add(ground);
 
       // The cutting board the fight happens on.
       const grain = canvasTexture(512, 64, (g, w, h) => {
@@ -139,7 +138,7 @@
       const board = part(new T.BoxGeometry(10.6, 0.22, 4.4), toon('#FFFFFF', { map: grain }), { thick: true });
       board.position.set(0, -0.11, 0.7);
       board.receiveShadow = true;
-      scene.add(board);
+      root.add(board);
 
       // A giant salad bowl behind, with lettuce and cherry tomatoes.
       const bowlShape = [];
@@ -149,7 +148,7 @@
       }
       const bowl = part(new T.LatheGeometry(bowlShape, 48), toon('#F6E7C8', { side: T.DoubleSide }), { thick: true, shadow: false });
       bowl.position.set(0, 2.6, -11);
-      scene.add(bowl);
+      root.add(bowl);
       const leafGreens = ['#4FA845', '#79C153', '#3D8E3C'];
       for (let i = 0; i < 14; i++) {
         const a = -Math.PI * 0.95 + (i / 13) * Math.PI * 0.9;
@@ -157,12 +156,12 @@
         leaf.scale.set(1.9, 1.3, 0.35);
         leaf.position.set(Math.cos(a) * 6.6, 3.0 + (i % 2) * 0.5, -11 + Math.sin(a) * 2.2 - 0.6);
         leaf.rotation.set(0.2, -a * 0.3, (i % 2 ? -1 : 1) * 0.35);
-        scene.add(leaf);
+        root.add(leaf);
       }
       for (let i = 0; i < 7; i++) {
         const cherry = part(new T.SphereGeometry(0.55, 18, 14), toon('#E5412D'), { shadow: false });
         cherry.position.set(-5.4 + i * 1.8, 3.4 + (i % 3) * 0.3, -9.6 + (i % 2) * 0.4);
-        scene.add(cherry);
+        root.add(cherry);
       }
 
       // Garden props: a fence, tomato plants, grass tufts.
@@ -171,11 +170,11 @@
       for (let i = -14; i <= 14; i++) {
         const p = part(picket, white);
         p.position.set(i * 0.55, 0.25, -4.2);
-        scene.add(p);
+        root.add(p);
       }
       const rail = part(new T.BoxGeometry(16, 0.1, 0.05), white);
       rail.position.set(0, 0.45, -4.17);
-      scene.add(rail);
+      root.add(rail);
       const stake = new T.CylinderGeometry(0.035, 0.035, 1.6, 6);
       const leafy = toon('#3F8F3A');
       const red = toon('#E5412D');
@@ -193,7 +192,7 @@
           plant.add(tom);
         }
         plant.position.set(x, -0.2, -2.2);
-        scene.add(plant);
+        root.add(plant);
       }
       const tuft = new T.ConeGeometry(0.06, 0.32, 4);
       const tufts = new T.InstancedMesh(tuft, toon('#5FA845'), 260);
@@ -209,12 +208,12 @@
         m4.makeTranslation(x, -0.05, z);
         tufts.setMatrixAt(i, m4);
       }
-      scene.add(tufts);
+      root.add(tufts);
 
       // Sun and drifting clouds.
       const sunBall = new T.Mesh(new T.SphereGeometry(2, 24, 16), new T.MeshBasicMaterial({ color: '#FFE27A', fog: false }));
       sunBall.position.set(14, 14, -40);
-      scene.add(sunBall);
+      root.add(sunBall);
       const clouds = [];
       const puff = new T.SphereGeometry(1, 14, 10);
       const cloudMat = toon('#FFFFFF');
@@ -229,11 +228,35 @@
         c.position.set(-20 + i * 9, 8 + (i % 3) * 1.4, -26 - (i % 2) * 4);
         c.userData.speed = 0.25 + (i % 3) * 0.1;
         clouds.push(c);
-        scene.add(c);
+        root.add(c);
       }
-      return { clouds };
+      return {
+        root,
+        background: sky,
+        fog: new T.Fog('#E4F2E4', 18, 46),
+        dust: '#EED9B5',
+        update(dt) {
+          for (const c of clouds) {
+            c.position.x += c.userData.speed * dt;
+            if (c.position.x > 26) c.position.x = -26;
+          }
+        },
+      };
     }
-    const world = buildWorld();
+    // Worlds are built the first time they are needed; only one is in the scene.
+    const builders = { garden: buildGarden, ...SW.worlds3d };
+    const built = {};
+    let world = null;
+    function setWorld(arena) {
+      const id = Object.hasOwn(builders, arena) ? arena : 'garden';
+      if (world && world === built[id]) return;
+      if (world) scene.remove(world.root);
+      world = built[id] = built[id] || builders[id]({ T, toon, part, canvasTexture, touch, reduceMotion });
+      scene.add(world.root);
+      scene.background = world.background;
+      scene.fog = world.fog;
+    }
+    setWorld('garden');
 
     // ---------- fighters ----------
     function face(group, r, cy, def, cx) {
@@ -663,7 +686,7 @@
           const f = s.fighters[e.owner];
           const v = views[e.owner];
           if (v) v.squashV += 5;
-          if (f) for (let i = 0; i < 6; i++) emit(wx(f.x) + (Math.random() - 0.5) * 0.5, 0.04, (Math.random() - 0.5) * 0.4, (Math.random() - 0.5) * 1.2, 0.4, 0, '#EED9B5', 0.05, 0.4, 0);
+          if (f) for (let i = 0; i < 6; i++) emit(wx(f.x) + (Math.random() - 0.5) * 0.5, 0.04, (Math.random() - 0.5) * 0.4, (Math.random() - 0.5) * 1.2, 0.4, 0, world.dust, 0.05, 0.4, 0);
         } else if (e.type === 'jump') {
           const v = views[e.owner];
           if (v) v.squashV -= 4;
@@ -694,7 +717,7 @@
             emit(mouthX, y + 0.35, 0.1, f.facing * v, (Math.random() - 0.3) * 0.8, (Math.random() - 0.5) * 0.6, Math.random() < 0.5 ? '#FFD23F' : '#FF7A1A', 0.07 + Math.random() * 0.05, 0.32, 0.5);
           }
         }
-        if (f.action === 'walk' && f.onGround && Math.random() < dt * 6) emit(x, 0.03, 0, -f.facing * 0.4, 0.3, 0, '#EED9B5', 0.04, 0.35, 0);
+        if (f.action === 'walk' && f.onGround && Math.random() < dt * 6) emit(x, 0.03, 0, -f.facing * 0.4, 0.3, 0, world.dust, 0.04, 0.35, 0);
       }
     }
 
@@ -736,10 +759,8 @@
       if (canvas.width !== Math.round(canvas.clientWidth * gl.getPixelRatio())) resize();
       syncFighters(s);
       tWorld += dt;
-      for (const c of world.clouds) {
-        c.position.x += c.userData.speed * dt;
-        if (c.position.x > 26) c.position.x = -26;
-      }
+      setWorld(s.arena);
+      world.update(dt);
       const order = views;
       for (let i = 0; i < order.length; i++) poseFighter(order[i], s.fighters[i], dt);
       effects(s, dt);

@@ -44,7 +44,10 @@
     specialPressed: false,
   });
 
-  const ARENAS = ['garden', 'field', 'desert'];
+  const ARENAS = ['garden', 'field', 'desert']; // look only
+  // Worlds with a rule. Kept out of ARENAS, so the quest and the random pick never use them by accident.
+  // grip: how fast feet take hold, per second. Low = slides.
+  const WORLDS = Object.freeze({ fridge: Object.freeze({ grip: 4 }) });
   const NO_MODS = Object.freeze({ dmg: 1, taken: 1, hp: 1, speed: 1, cd: 1 });
 
   // Fighters come from the roster; bosses from SW.BOSSES (same shape).
@@ -106,7 +109,8 @@
     return {
       fighters: [makeFighter(opts.p1, 0, mods[0]), makeFighter(opts.p2, 1, mods[1])],
       mods: [normMods(mods[0]), normMods(mods[1])],
-      arena: ARENAS.includes(opts.arena) ? opts.arena : 'garden', // look only
+      arena: ARENAS.includes(opts.arena) || Object.hasOwn(WORLDS, opts.arena || '') ? opts.arena : 'garden',
+      grip: Object.hasOwn(WORLDS, opts.arena || '') ? WORLDS[opts.arena].grip : 0, // 0 = normal floor
       winsNeeded: opts.winsNeeded || C.WINS_NEEDED,
       maxRounds: opts.maxRounds || C.MAX_ROUNDS,
       projectiles: [],
@@ -311,10 +315,16 @@
           if (res !== 'none') f.vx = -f.facing * 120; // bounce off
         }
       } else if (t >= sp.startup + sp.active) {
-        f.vx -= f.vx * Math.min(1, 10 * dt);
+        brake(s, f, 10, dt);
       }
     }
     if (t >= sp.total) endAction(f);
+  }
+
+  // Friction: a slippery floor caps it.
+  function brake(s, f, rate, dt) {
+    const r = s.grip && f.onGround ? Math.min(rate, s.grip) : rate;
+    f.vx -= f.vx * Math.min(1, r * dt);
   }
 
   function startAttack(s, f, chain) {
@@ -324,7 +334,10 @@
     f.hitLanded = false;
     f.chainQueued = false;
     f.chain = chain || 0;
-    if (f.onGround) f.vx = f.chain > 0 ? f.facing * 90 : 0; // follow the opponent in
+    if (f.onGround) {
+      if (!s.grip) f.vx = f.chain > 0 ? f.facing * 90 : 0; // follow the opponent in
+      else if (f.chain > 0) f.vx = f.facing * Math.max(90, f.vx * f.facing);
+    }
     s.events.push({ type: 'swing', owner: f.side, chain: f.chain });
   }
 
@@ -335,7 +348,7 @@
     f.hitDone = false;
     f.specialFired = false;
     f.specialCd = f.def.special.cd * f.mods.cd;
-    if (f.onGround) f.vx = 0;
+    if (f.onGround && !s.grip) f.vx = 0;
     s.events.push({ type: 'special', owner: f.side, kind: f.def.special.kind });
   }
 
@@ -351,29 +364,32 @@
 
     if (f.ko) {
       f.koTime += dt;
-      if (f.onGround) f.vx -= f.vx * Math.min(1, 6 * dt);
+      if (f.onGround) brake(s, f, 6, dt);
     } else if (f.hitstun > 0) {
       f.hitstun -= dt;
-      f.vx -= f.vx * Math.min(1, 6 * dt);
+      brake(s, f, 6, dt);
       if (f.hitstun <= 0) {
         f.hitstun = 0;
         f.combo = 0;
         endAction(f);
       }
     } else if (f.action === 'attack') {
+      if (s.grip && f.onGround) brake(s, f, s.grip, dt); // punches slide too
       updateAttack(s, f, o, input, dt, mul);
     } else if (f.action === 'special') {
+      if (s.grip && f.onGround && d.special.kind !== 'roll') brake(s, f, s.grip, dt);
       updateSpecial(s, f, o, dt, mul);
     } else {
       if (input.down && f.onGround) {
         if (f.action !== 'block') f.blockTime = f.parryLock > 0 ? C.PARRY_WINDOW + 1 : 0;
         else f.blockTime += dt;
         f.action = 'block';
-        f.vx -= f.vx * Math.min(1, 10 * dt);
+        brake(s, f, 10, dt);
       } else {
         if (f.action === 'block') f.parryLock = C.PARRY_LOCK;
         const dir = (input.right ? 1 : 0) - (input.left ? 1 : 0);
-        f.vx = dir * d.speed * mul * f.mods.speed;
+        const want = dir * d.speed * mul * f.mods.speed;
+        f.vx = s.grip ? f.vx + (want - f.vx) * Math.min(1, s.grip * dt) : want;
         if (input.jumpPressed && f.onGround) {
           f.vy = -d.jump * (f.slow > 0 ? 0.85 : 1);
           f.onGround = false;
@@ -535,5 +551,5 @@
     return s.events;
   }
 
-  SW.engine = { C, ARENAS, NO_INPUT, NO_MODS, createMatch, step, hurtbox, strikebox, overlaps, lookup };
+  SW.engine = { C, ARENAS, WORLDS, NO_INPUT, NO_MODS, createMatch, step, hurtbox, strikebox, overlaps, lookup };
 })((globalThis.SW = globalThis.SW || {}));

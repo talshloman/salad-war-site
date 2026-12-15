@@ -157,6 +157,7 @@ h3 { margin: 0 0 8px; font-size: 22px; }
 .card table { border-collapse: collapse; width: 100%; font-size: 17px; }
 .card th { text-align: start; padding: 5px 0; font-weight: 500; color: var(--ink-2); }
 .card td { padding: 5px 4px; }
+.card th[scope="col"] { padding: 5px 4px; font-weight: 700; color: var(--ink); }
 .card ul { margin: 0; padding-inline-start: 20px; font-size: 16px; line-height: 1.5; }
 kbd {
   display: inline-block;
@@ -482,5 +483,12 @@ kbd {
 @media (max-height: 520px) and (orientation: landscape) and (max-width: 620px) {
   .menu-main .difficulty { gap: 6px; font-size: 12px; }
   .menu-main .difficulty input { width: 14px; height: 14px; }
-  .menu-brand h1 { font-size: 28px; }
+  .menu-brand h1 { font-size: 24px; }
+  .menu-brand { max-width: 26%; }
+  .menu-brand .hero { gap: 0; }
+  .menu-brand .hero svg { width: 34px; }
+  .menu-main { max-width: 72%; gap: 6px; }
+  .menu-main .menu-buttons, .menu-main .row { gap: 6px; }
+  .menu-main .btn { font-size: 15px; padding: 4px 10px; }
+  .menu-main .chip-btn { font-size: 12px; padding: 2px 8px; }
 }

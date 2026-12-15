@@ -55,7 +55,8 @@
   }
 
   function announce(msg) {
-    $('#announcer').textContent = msg;
+    const el = $('#announcer');
+    el.textContent = el.textContent === msg ? msg + '\u00A0' : msg; // the same words twice must be read twice
   }
 
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -69,6 +70,8 @@
     setMuted(SW.audio.isMuted(), true);
     setStats(state.settings.analytics, true);
     gfxLabel();
+    speedLabel();
+    document.querySelector('[data-action="lang"]').lang = SW.i18n.lang === 'he' ? 'en' : 'he'; // read it in its own language
     refreshMenu();
   }
 
@@ -146,6 +149,19 @@
     b.textContent = t(on ? 'gfx.3d' : 'gfx.2d');
   }
 
+  // Slower fights, for anyone who needs more time to react. Not sent to the
+  // anonymous statistics: it can say something about a person's health.
+  function nextSpeed() {
+    const all = SW.storage.SPEEDS;
+    state.settings.speed = all[(all.indexOf(state.settings.speed) + 1) % all.length];
+    persist();
+    speedLabel();
+  }
+
+  function speedLabel() {
+    document.querySelector('[data-action="speed"]').textContent = t('speed.' + state.settings.speed * 100);
+  }
+
   function setStats(on, quiet) {
     if (!quiet) {
       // Say it once on the way out, never after the player turned it off.
@@ -157,6 +173,7 @@
     b.hidden = !stats.configured;
     b.setAttribute('aria-pressed', String(on));
     b.textContent = t(on ? 'stats.on' : 'stats.off');
+    b.title = t('stats.aria'); // the explanation, read after the name
   }
 
   function setMuted(m, quiet) {
@@ -177,22 +194,20 @@
     return `<span class="dots" aria-hidden="true">${s}</span>`;
   }
 
+  // No aria-label: the card reads itself, so what is heard (and what voice
+  // control listens for) is always what is on screen.
   function fighterCard(id, attr, extra) {
     const d = SW.FIGHTERS[id];
-    const f = (k) => SW.i18n.fighter(id, k);
-    const taste = t('flavor.' + d.flavor);
-    const label = t('card.aria', { name: f('name'), tagline: f('tagline'), ability: f('ability'), ...d.stats });
-    return `<button type="button" class="fighter" ${attr} aria-label="${esc(label + (extra ? ' ' + extra : ''))}">
+    const f = (k) => esc(SW.i18n.fighter(id, k));
+    const stop = '<span class="sr-only">. </span>';
+    const stat = (k) => `<span class="stat"><span>${t('stat.' + k)}</span><span class="sr-only"> ${t('card.of5', { n: d.stats[k] })}</span>${dots(d.stats[k])}</span>`;
+    return `<button type="button" class="fighter" ${attr}>
       ${SW.art.portraitSvg(d)}
-      <span class="name">${esc(f('name'))}</span>
-      <span class="tag">${esc(f('tagline'))}</span>
-      <span class="ability">${esc(f('ability'))}</span>
-      <span class="taste" style="background:${d.chip}">${esc(extra || t('card.taste', { taste }))}</span>
-      <span class="stats" aria-hidden="true">
-        <span class="stat"><span>${t('stat.hp')}</span>${dots(d.stats.hp)}</span>
-        <span class="stat"><span>${t('stat.speed')}</span>${dots(d.stats.speed)}</span>
-        <span class="stat"><span>${t('stat.power')}</span>${dots(d.stats.power)}</span>
-      </span>
+      <span class="name">${f('name')}</span>${stop}
+      <span class="tag">${f('tagline')}</span>${stop}
+      <span class="ability">${f('ability')}</span>${stop}
+      <span class="taste" style="background:${d.chip}">${esc(extra || t('card.taste', { taste: t('flavor.' + d.flavor) }))}</span>${stop}
+      <span class="stats">${['hp', 'speed', 'power'].map(stat).join(' ')}</span>
     </button>`;
   }
 
@@ -241,8 +256,17 @@
       if (first) first.focus();
       return;
     }
-    const arenas = SW.engine.ARENAS;
-    startMatch({ p1: app.picks[0], p2: app.picks[1], ai: app.mode === '1p' ? app.level : null, arena: arenas[Math.floor(Math.random() * arenas.length)] });
+    startMatch({ p1: app.picks[0], p2: app.picks[1], ai: app.mode === '1p' ? app.level : null, arena: pickArena() });
+  }
+
+  // Quick fights get a random arena. Worlds need 3D, and the feature to be on;
+  // ?worlds=fridge (development only) always picks that one.
+  function pickArena() {
+    const worlds = renderer.is3d && SW.feature('worlds') ? Object.keys(SW.engine.WORLDS) : [];
+    const asked = new URLSearchParams(location.search).get('worlds');
+    if (worlds.includes(asked)) return asked;
+    const all = [...SW.engine.ARENAS, ...worlds];
+    return all[Math.floor(Math.random() * all.length)];
   }
 
   // ---------- the run ----------
@@ -442,21 +466,43 @@
     $('#overlay-result').hidden = true;
     $('#overlay-pause').hidden = true;
     $('#overlay-howto').hidden = true;
+    syncDialogs();
+    quarters = [4, 4];
     const touch = $('#touch');
     touch.hidden = !(app.mode !== '2p' && matchMedia('(pointer: coarse)').matches);
     SW.input.reset();
     show('game');
+    $('#game').focus({ preventScroll: true });
     renderer.reset();
     renderer.onEvents([{ type: 'new' }], app.match);
     const vs = t('banner.vs', { a: name(o.p1), b: name(o.p2) });
-    renderer.showBanner(t('banner.round', { n: 1 }), `${vs} · ${t('arena.' + app.match.arena)}`, 1.5);
+    renderer.showBanner(t('banner.round', { n: 1 }), app.match.grip ? t('world.' + app.match.arena) : `${vs} · ${t('arena.' + app.match.arena)}`, 1.5);
     SW.audio.play('round');
-    announce(`${t('banner.round', { n: 1 })}. ${vs}`);
+    announce(`${t('banner.round', { n: 1 })}. ${vs}${app.match.grip ? '. ' + t('world.' + app.match.arena) : ''}`);
     if (!app.running) {
       app.running = true;
       app.lastT = performance.now();
       requestAnimationFrame(loop);
     }
+  }
+
+  // Health for screen readers: read out when someone loses another quarter,
+  // and any time with the R key.
+  let quarters = [4, 4];
+  const quarter = (f) => Math.ceil((f.hp / f.maxHp) * 4);
+
+  function sayHealth() {
+    const [a, b] = app.match.fighters;
+    const who = labels();
+    const pct = (f) => Math.ceil((f.hp / f.maxHp) * 100);
+    announce(t('say.health', { a: who[0], ha: pct(a), b: who[1], hb: pct(b) }));
+  }
+
+  function watchHealth(s) {
+    const now = s.fighters.map(quarter);
+    const dropped = now.some((q, i) => q < quarters[i]);
+    quarters = now;
+    if (dropped && s.phase === 'fight') sayHealth();
   }
 
   function handleEvents(events) {
@@ -585,6 +631,7 @@
     setTimeout(() => {
       if (app.match !== s) return;
       $('#overlay-result').hidden = false;
+      syncDialogs();
       $('#overlay-result .btn-primary:not([hidden])').focus();
       announce(`${title} ${sub}`);
     }, 600);
@@ -617,8 +664,8 @@
   }
 
   function keyTable(maps) {
-    const head = maps.length > 1 ? `<tr><th></th>${maps.map(([n]) => `<td><b>${n}</b></td>`).join('')}</tr>` : '';
-    const rows = KEY_ROWS.map(([label, ...acts]) => `<tr><th>${t(label)}</th>${maps.map(([, m]) => `<td>${keysCell(m, acts)}</td>`).join('')}</tr>`).join('');
+    const head = maps.length > 1 ? `<tr><td></td>${maps.map(([n]) => `<th scope="col">${n}</th>`).join('')}</tr>` : '';
+    const rows = KEY_ROWS.map(([label, ...acts]) => `<tr><th scope="row">${t(label)}</th>${maps.map(([, m]) => `<td>${keysCell(m, acts)}</td>`).join('')}</tr>`).join('');
     return `<table>${head}${rows}</table>`;
   }
 
@@ -633,6 +680,7 @@
       <li>${t('help.tip.special')}</li>
       <li>${t('help.tip.time')}</li>
       <li>${keys}</li>
+      <li>${t('help.tip.access', { r: '<kbd>R</kbd>' })}</li>
     </ul>`;
   }
 
@@ -660,6 +708,13 @@
     return keyTable(maps) + specials + tipsHtml();
   }
 
+  // While a dialog is open, everything behind it is out of reach (Tab, touch, screen readers).
+  function syncDialogs() {
+    const parts = [...$('#stage').children];
+    const open = parts.some((el) => el.classList.contains('overlay') && !el.hidden);
+    for (const el of parts) if (!el.classList.contains('overlay')) el.inert = open;
+  }
+
   // panel: 'pause' or 'howto'. Either one stops the fight while it is open.
   function setPaused(p, panel) {
     if (!app.match || app.match.phase === 'matchEnd') return;
@@ -668,6 +723,7 @@
     if (p && which === 'howto') $('#howto-body').innerHTML = howtoHtml();
     $('#overlay-pause').hidden = !(p && which === 'pause');
     $('#overlay-howto').hidden = !(p && which === 'howto');
+    syncDialogs();
     SW.input.reset();
     if (p) $(`#overlay-${which} .btn-primary`).focus();
     else $('#game').focus({ preventScroll: true });
@@ -678,7 +734,7 @@
       app.running = false;
       return;
     }
-    const frame = Math.min(0.1, (now - app.lastT) / 1000);
+    const frame = Math.min(0.1, (now - app.lastT) / 1000) * state.settings.speed;
     app.lastT = now;
     const s = app.match;
     if (!app.paused) {
@@ -694,6 +750,7 @@
           if (!app.cpu) p2.jumpPressed = p2.attackPressed = p2.specialPressed = false;
         }
         handleEvents(SW.engine.step(s, [p1, p2], DT));
+        watchHealth(s);
         first = false;
       }
       // Keep presses for the next frame if no step ran (high refresh rate screens).
@@ -757,6 +814,9 @@
       }
       case 'gfx':
         setGraphics(state.settings.graphics === '3d' ? '2d' : '3d');
+        break;
+      case 'speed':
+        nextSpeed();
         break;
       case 'stats':
         setStats(!state.settings.analytics);
@@ -831,6 +891,7 @@
 
     window.addEventListener('keydown', (e) => {
       if (e.code === 'KeyM' && !e.repeat) setMuted(!SW.audio.isMuted());
+      if (e.code === 'KeyR' && !e.repeat && !e.ctrlKey && !e.metaKey && currentScreen === 'game' && app.match && $('#overlay-result').hidden) sayHealth();
       if (currentScreen === 'game' && (e.code === 'Escape' || e.code === 'KeyP' || e.code === 'KeyH')) {
         if (!$('#overlay-result').hidden) return;
         const helpOpen = !$('#overlay-howto').hidden;

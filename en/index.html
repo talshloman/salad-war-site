@@ -65,7 +65,8 @@
     <div class="row">
       <button type="button" class="chip-btn" data-action="mute" aria-pressed="false"></button>
       <button type="button" class="chip-btn" data-action="gfx" aria-pressed="false"></button>
-      <button type="button" class="chip-btn" data-action="stats" aria-pressed="true" data-i18n-aria="stats.aria" hidden></button>
+      <button type="button" class="chip-btn" data-action="speed"></button>
+      <button type="button" class="chip-btn" data-action="stats" aria-pressed="true" hidden></button>
       <button type="button" class="chip-btn" data-action="lang" data-i18n="lang.other" data-i18n-aria="lang.otherAria">עברית</button>
     </div>
     </div>
@@ -114,7 +115,7 @@
   <section id="screen-game" class="screen screen-game" data-i18n-aria="arena.label" hidden>
     <div class="stage" id="stage">
       <canvas id="game3d" aria-hidden="true"></canvas>
-      <canvas id="game" role="img" tabindex="-1" data-i18n-aria="arena.label"></canvas>
+      <canvas id="game" role="application" tabindex="-1" data-i18n-aria="arena.label"></canvas>
       <div class="game-btns">
         <button type="button" data-action="pause" data-i18n-aria="game.pause" title="Esc">❚❚</button>
         <button type="button" data-action="howto" data-i18n-aria="menu.help" title="H">?</button>
@@ -177,6 +178,7 @@
 <script src="src/audio.js"></script>
 <script src="src/input.js"></script>
 <script src="src/render.js"></script>
+<script src="src/worlds3d.js"></script>
 <script src="src/render3d.js"></script>
 <script src="src/main.js"></script>
 </body>

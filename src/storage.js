@@ -7,11 +7,12 @@
   const KEY = 'salad-war:save';
   const VERSION = 1;
   const LEVELS = ['easy', 'normal', 'hard'];
+  const SPEEDS = [1, 0.75, 0.5]; // how fast the fight runs
 
   function defaults() {
     return {
       v: VERSION,
-      settings: { lang: 'he', muted: false, level: 'normal', analytics: true, graphics: '2d' },
+      settings: { lang: 'he', muted: false, level: 'normal', analytics: true, graphics: '2d', speed: 1 },
       run: null,
       stats: { runsStarted: 0, runsWon: 0, runsLost: 0, fightsWon: 0, bestLevel: null },
     };
@@ -44,6 +45,7 @@
     if (typeof s.muted === 'boolean') out.settings.muted = s.muted;
     if (typeof s.analytics === 'boolean') out.settings.analytics = s.analytics;
     if (s.graphics === '2d' || s.graphics === '3d') out.settings.graphics = s.graphics;
+    if (SPEEDS.includes(s.speed)) out.settings.speed = s.speed;
     if (LEVELS.includes(s.level)) out.settings.level = s.level;
     out.run = data.run && SW.run ? SW.run.restore(data.run) : null;
     const st = data.stats || {};
@@ -83,5 +85,5 @@
     return LEVELS.indexOf(b) > LEVELS.indexOf(a) ? b : a;
   }
 
-  SW.storage = { KEY, VERSION, defaults, migrate, load, exists, save, rankLevel };
+  SW.storage = { KEY, VERSION, SPEEDS, defaults, migrate, load, exists, save, rankLevel };
 })((globalThis.SW = globalThis.SW || {}));

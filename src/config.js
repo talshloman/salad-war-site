@@ -9,5 +9,17 @@
     version: '0.1.0',
     umamiHost: 'https://cloud.umami.is',
     umamiWebsiteId: '3a2d3c02-2d85-4d75-89ab-e1fde1dded01',
+    // Unfinished features. false = players never see them.
+    features: Object.freeze({
+      worlds: false, // 3D worlds with their own rule
+    }),
   });
+
+  // To try one that is off: npm start, then add ?worlds to the address.
+  // Only on http://localhost. The site and the Android app (https://localhost) ignore it.
+  SW.feature = (name, loc = globalThis.location) => {
+    if (SW.config.features[name] === true) return true;
+    if (!loc || loc.protocol !== 'http:' || !['localhost', '127.0.0.1'].includes(loc.hostname)) return false;
+    return Object.hasOwn(SW.config.features, name) && new URLSearchParams(loc.search).has(name);
+  };
 })((globalThis.SW = globalThis.SW || {}));
