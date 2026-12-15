@@ -476,9 +476,10 @@
     renderer.reset();
     renderer.onEvents([{ type: 'new' }], app.match);
     const vs = t('banner.vs', { a: name(o.p1), b: name(o.p2) });
-    renderer.showBanner(t('banner.round', { n: 1 }), app.match.grip ? t('world.' + app.match.arena) : `${vs} · ${t('arena.' + app.match.arena)}`, 1.5);
+    const hasRule = Object.hasOwn(SW.engine.WORLDS, app.match.arena);
+    renderer.showBanner(t('banner.round', { n: 1 }), hasRule ? t('world.' + app.match.arena) : `${vs} · ${t('arena.' + app.match.arena)}`, 1.5);
     SW.audio.play('round');
-    announce(`${t('banner.round', { n: 1 })}. ${vs}${app.match.grip ? '. ' + t('world.' + app.match.arena) : ''}`);
+    announce(`${t('banner.round', { n: 1 })}. ${vs}${hasRule ? '. ' + t('world.' + app.match.arena) : ''}`);
     if (!app.running) {
       app.running = true;
       app.lastT = performance.now();
@@ -544,6 +545,18 @@
         case 'armor':
           SW.audio.play('block');
           renderer.callout(e.target, t('callout.armor'), '#BFE3A0');
+          break;
+        case 'dodge':
+          SW.audio.play('dodge');
+          renderer.callout(e.target, t('callout.dodge'), '#B9F18C');
+          break;
+        case 'pinWarn':
+          SW.audio.play('pin');
+          renderer.callout(e.dir > 0 ? 0 : 1, t('callout.pin'), '#FFC98A');
+          announce(t(e.dir > 0 ? 'say.pin.left' : 'say.pin.right'));
+          break;
+        case 'pinRoll':
+          SW.audio.play('roll');
           break;
         case 'parry':
           SW.audio.play('parry');
@@ -675,6 +688,7 @@
       <li>${t('help.tip.block')}</li>
       <li>${t('help.tip.combo')}</li>
       <li>${t('help.tip.parry')}</li>
+      <li>${t('help.tip.dodge')}</li>
       <li>${t('help.tip.counter')}</li>
       <li>${t('help.tip.armor')}</li>
       <li>${t('help.tip.special')}</li>

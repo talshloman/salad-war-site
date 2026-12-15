@@ -64,6 +64,11 @@
       tone(1320, 0.09, 'triangle', 0.18);
       tone(1760, 0.18, 'triangle', 0.14, null, 0.06);
     },
+    dodge: () => tone(420, 0.2, 'triangle', 0.2, 1100),
+    pin: () => {
+      tone(220, 0.14, 'square', 0.18);
+      tone(220, 0.14, 'square', 0.18, null, 0.2);
+    },
     finisher: () => {
       noise(0.2, 0.4, 900);
       tone(140, 0.25, 'square', 0.22, 60);

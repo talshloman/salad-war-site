@@ -7,7 +7,7 @@
     W: 960,
     H: 540,
     GROUND: 470,
-    GRAVITY: 1900,
+    GRAVITY: 2400,
     WALL: 30,
     ROUND_TIME: 60,
     WINS_NEEDED: 2,
@@ -32,6 +32,11 @@
     PARRY_WINDOW: 0.13, // block this soon before the blow: no damage, attacker stunned
     PARRY_STUN: 0.5,
     PARRY_LOCK: 0.4, // after letting go of block, the next block cannot parry (no mashing)
+    DODGE_WINDOW: 0.2, // this soon after leaving the ground, a blow goes under you
+    // Jumping towards a nearby opponent carries you over to the other side.
+    LEAP_RANGE: 170, // how near, beyond touching
+    LEAP_CLEAR: 45, // how far above their head the feet pass
+    LEAP_SPEED: 340, // at least this fast; from further away, faster
     PARRY_CD_BONUS: 1.5, // seconds off the special cooldown
   });
 
@@ -47,7 +52,11 @@
   const ARENAS = ['garden', 'field', 'desert']; // look only
   // Worlds with a rule. Kept out of ARENAS, so the quest and the random pick never use them by accident.
   // grip: how fast feet take hold, per second. Low = slides.
-  const WORLDS = Object.freeze({ fridge: Object.freeze({ grip: 4 }) });
+  // pin: a rolling pin crosses the table, from each side in turn. Jump over it.
+  const WORLDS = Object.freeze({
+    fridge: Object.freeze({ grip: 4 }),
+    kitchen: Object.freeze({ pin: Object.freeze({ first: 6, every: 9, warn: 1.2, speed: 330, r: 20, dmg: 8 }) }),
+  });
   const NO_MODS = Object.freeze({ dmg: 1, taken: 1, hp: 1, speed: 1, cd: 1 });
 
   // Fighters come from the roster; bosses from SW.BOSSES (same shape).
@@ -93,6 +102,9 @@
       combo: 0, // hits taken in a row without recovering
       blockTime: 0,
       parryLock: 0,
+      dodge: 0, // time left in which a blow misses
+      leap: 0, // in a jump near the opponent: the direction that goes over them
+      leapSpeed: 0,
       stats: { maxCombo: 0, parries: 0, counters: 0 },
       flash: 0,
       burn: 0,
@@ -106,11 +118,16 @@
 
   function createMatch(opts) {
     const mods = opts.mods || [];
+    const world = Object.hasOwn(WORLDS, opts.arena || '') ? WORLDS[opts.arena] : null;
     return {
       fighters: [makeFighter(opts.p1, 0, mods[0]), makeFighter(opts.p2, 1, mods[1])],
       mods: [normMods(mods[0]), normMods(mods[1])],
-      arena: ARENAS.includes(opts.arena) || Object.hasOwn(WORLDS, opts.arena || '') ? opts.arena : 'garden',
-      grip: Object.hasOwn(WORLDS, opts.arena || '') ? WORLDS[opts.arena].grip : 0, // 0 = normal floor
+      arena: ARENAS.includes(opts.arena) || world ? opts.arena : 'garden',
+      grip: (world && world.grip) || 0, // 0 = normal floor
+      pinRule: (world && world.pin) || null,
+      pin: null, // the rolling pin on the table now
+      pinIn: world && world.pin ? world.pin.first : 0,
+      pinDir: 1, // the first one comes from the left
       winsNeeded: opts.winsNeeded || C.WINS_NEEDED,
       maxRounds: opts.maxRounds || C.MAX_ROUNDS,
       projectiles: [],
@@ -173,6 +190,12 @@
   // srcX: where the blow came from, to decide block direction and knockback.
   function applyHit(s, attacker, target, hit, srcX) {
     if (target.ko) return 'none';
+    if (target.dodge > 0 && !hit.ranged) {
+      target.dodge = 0;
+      s.hitstop = C.HITSTOP;
+      s.events.push({ type: 'dodge', target: target.side, x: target.x, y: target.y - target.def.box.h * 0.3 });
+      return 'dodge';
+    }
     const dmg = hit.dmg * attacker.mods.dmg * target.mods.taken;
     const dir = Math.sign(target.x - srcX) || attacker.facing;
     const facesSource = target.facing === -dir;
@@ -224,6 +247,7 @@
     if (counter) attacker.stats.counters++;
     target.hp = Math.max(0, target.hp - total);
     target.chain = 0;
+    target.leap = 0;
     target.hitstun = C.HITSTUN;
     target.action = 'hurt';
     target.actionTime = 0;
@@ -312,7 +336,7 @@
         if (!f.hitDone && overlaps(hurtbox(f), hurtbox(o))) {
           f.hitDone = true;
           const res = applyHit(s, f, o, { dmg: sp.dmg, knock: sp.knock, kind: 'roll' }, f.x);
-          if (res !== 'none') f.vx = -f.facing * 120; // bounce off
+          if (res !== 'none' && res !== 'dodge') f.vx = -f.facing * 120; // bounce off
         }
       } else if (t >= sp.startup + sp.active) {
         brake(s, f, 10, dt);
@@ -359,6 +383,7 @@
     if (f.specialCd > 0) f.specialCd = Math.max(0, f.specialCd - dt);
     if (f.slow > 0) f.slow = Math.max(0, f.slow - dt);
     if (f.parryLock > 0) f.parryLock = Math.max(0, f.parryLock - dt);
+    if (f.dodge > 0) f.dodge = Math.max(0, f.dodge - dt);
     const mul = f.slow > 0 ? C.SLOW_FACTOR : 1;
     if (s.phase !== 'fight') input = NO_INPUT;
 
@@ -380,6 +405,8 @@
       if (s.grip && f.onGround && d.special.kind !== 'roll') brake(s, f, s.grip, dt);
       updateSpecial(s, f, o, dt, mul);
     } else {
+      // Before anything else: after someone jumped over, the first punch must go the right way.
+      if ((f.onGround || f.leap) && !o.ko) f.facing = o.x >= f.x ? 1 : -1;
       if (input.down && f.onGround) {
         if (f.action !== 'block') f.blockTime = f.parryLock > 0 ? C.PARRY_WINDOW + 1 : 0;
         else f.blockTime += dt;
@@ -389,18 +416,24 @@
         if (f.action === 'block') f.parryLock = C.PARRY_LOCK;
         const dir = (input.right ? 1 : 0) - (input.left ? 1 : 0);
         const want = dir * d.speed * mul * f.mods.speed;
-        f.vx = s.grip ? f.vx + (want - f.vx) * Math.min(1, s.grip * dt) : want;
+        if (f.leap && dir === f.leap) f.vx = dir * f.leapSpeed;
+        else f.vx = s.grip ? f.vx + (want - f.vx) * Math.min(1, s.grip * dt) : want;
         if (input.jumpPressed && f.onGround) {
-          f.vy = -d.jump * (f.slow > 0 ? 0.85 : 1);
+          f.vy = -d.jump; // slowed or not, a jump must clear the opponent
+          const away = Math.abs(o.x - f.x);
+          if (!o.ko && away < touching(f, o) + C.LEAP_RANGE) {
+            // An arc whose top is right above the opponent, whoever they are.
+            f.leap = o.x >= f.x ? 1 : -1;
+            f.vy = -Math.max(d.jump, Math.sqrt(2 * C.GRAVITY * (o.def.box.h + C.LEAP_CLEAR)));
+            f.leapSpeed = Math.max(C.LEAP_SPEED, (away * C.GRAVITY) / -f.vy);
+          }
           f.onGround = false;
+          f.dodge = C.DODGE_WINDOW;
           s.events.push({ type: 'jump', owner: f.side });
         }
         f.action = !f.onGround ? 'jump' : dir !== 0 ? 'walk' : 'idle';
         if (input.attackPressed) startAttack(s, f);
         else if (input.specialPressed && f.specialCd <= 0) startSpecial(s, f);
-      }
-      if (f.onGround && !o.ko && f.action !== 'attack' && f.action !== 'special') {
-        f.facing = o.x >= f.x ? 1 : -1;
       }
     }
 
@@ -425,6 +458,8 @@
       f.y = C.GROUND;
       f.vy = 0;
       f.onGround = true;
+      f.leap = 0;
+      f.dodge = 0;
       if (f.action === 'jump') f.action = 'idle';
     } else {
       f.onGround = false;
@@ -432,15 +467,20 @@
     clampToArena(f);
   }
 
+  // How close two bodies can stand.
+  const touching = (a, b) => ((a.def.box.w + b.def.box.w) / 2) * 0.86;
+
   // Bodies may not overlap; push both apart, then fix anyone shoved into a wall.
   function separate(a, b) {
     if (a.ko || b.ko) return;
-    const minD = ((a.def.box.w + b.def.box.w) / 2) * 0.86;
-    const tall = Math.min(a.def.box.h, b.def.box.h) * 0.6;
+    const minD = touching(a, b);
+    const tall = Math.min(a.def.box.h, b.def.box.h) * 0.6; // higher than this: passing over
     for (let pass = 0; pass < 2; pass++) {
       const dx = b.x - a.x;
       if (Math.abs(dx) >= minD || Math.abs(a.y - b.y) >= tall) return;
-      const sign = dx > 0 ? 1 : dx < 0 ? -1 : a.side === 0 ? 1 : -1;
+      // Coming down on top of someone (in the corner, for example): count as past them.
+      const over = Math.abs(dx) < minD * 0.5 ? (a.leap && a.vy > 0 ? -a.leap : b.leap && b.vy > 0 ? b.leap : 0) : 0;
+      const sign = over || (dx > 0 ? 1 : dx < 0 ? -1 : a.side === 0 ? 1 : -1);
       const push = (minD - Math.abs(dx)) / 2;
       a.x -= sign * push;
       b.x += sign * push;
@@ -474,6 +514,51 @@
     s.projectiles = s.projectiles.filter((p) => !p.dead);
   }
 
+  function pinHits(s, f, pin) {
+    const r = s.pinRule;
+    // Forgiving: only the middle of the body counts, and the feet just have to clear most of it.
+    if (f.ko || Math.abs(f.x - pin.x) > f.def.box.w * 0.3 + r.r || f.y < C.GROUND - r.r * 1.7) return;
+    pin.done[f.side] = true;
+    const dmg = r.dmg * f.mods.taken;
+    const x = pin.x;
+    const y = C.GROUND - r.r;
+    if (f.action === 'block' && f.facing === -pin.dir) {
+      f.hp = Math.max(0, f.hp - dmg * C.BLOCK_FACTOR);
+      f.vx = pin.dir * 160;
+      s.events.push({ type: 'block', target: f.side, x, y });
+    } else {
+      f.hp = Math.max(0, f.hp - dmg);
+      Object.assign(f, { hitstun: C.HITSTUN, action: 'hurt', actionTime: 0, chain: 0, combo: 0, leap: 0, dodge: 0, flash: 0.14, vx: pin.dir * 260, vy: -260, onGround: false });
+      s.hitstop = C.HITSTOP;
+      s.events.push({ type: 'hit', target: f.side, dmg, x, y, color: '#D9A15B', kind: 'pin', combo: 1, counter: false });
+    }
+    if (f.hp <= 0) knockOut(s, f, pin.dir);
+  }
+
+  function updatePin(s, dt) {
+    const r = s.pinRule;
+    if (!r || s.phase !== 'fight') return;
+    if (!s.pin) {
+      s.pinIn -= dt;
+      if (s.pinIn > 0) return;
+      const dir = s.pinDir;
+      s.pinDir = -dir;
+      s.pinIn = r.every;
+      s.pin = { x: dir > 0 ? r.r : C.W - r.r, dir, warn: r.warn, done: [false, false] };
+      s.events.push({ type: 'pinWarn', dir });
+      return;
+    }
+    const pin = s.pin;
+    if (pin.warn > 0) {
+      pin.warn -= dt; // it waits at the edge, so everyone can see it coming
+      if (pin.warn <= 0) s.events.push({ type: 'pinRoll', dir: pin.dir });
+      return;
+    }
+    pin.x += pin.dir * r.speed * dt;
+    for (const f of s.fighters) if (!pin.done[f.side]) pinHits(s, f, pin);
+    if (pin.x < -r.r * 3 || pin.x > C.W + r.r * 3) s.pin = null;
+  }
+
   function endRound(s, winner, reason) {
     s.phase = 'roundEnd';
     s.phaseTime = C.ROUND_END_TIME;
@@ -491,6 +576,8 @@
     s.round++;
     s.fighters = s.fighters.map((f) => makeFighter(f.id, f.side, s.mods[f.side]));
     s.projectiles = [];
+    s.pin = null;
+    if (s.pinRule) s.pinIn = s.pinRule.first;
     s.phase = 'intro';
     s.phaseTime = C.INTRO_TIME;
     s.roundTime = C.ROUND_TIME;
@@ -525,6 +612,7 @@
     updateFighter(s, b, a, inputs[1] || NO_INPUT, dt);
     separate(a, b);
     updateProjectiles(s, dt);
+    updatePin(s, dt);
 
     if (s.phase === 'fight') {
       s.roundTime = Math.max(0, s.roundTime - dt);

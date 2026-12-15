@@ -40,7 +40,7 @@
 
     const scene = new T.Scene();
     const camera = new T.PerspectiveCamera(34, 16 / 9, 0.1, 120);
-    const cam = { x: 0, dist: 8.5, shake: 0, amp: 0, zoom: 0, zoomX: 0 };
+    const cam = { x: 0, lift: 0, dist: 8.5, shake: 0, amp: 0, zoom: 0, zoomX: 0 };
 
     // Three-step toon shading, like a cartoon.
     const ramp = new T.DataTexture(new Uint8Array([110, 190, 255]), 3, 1, T.RedFormat);
@@ -251,7 +251,7 @@
       const id = Object.hasOwn(builders, arena) ? arena : 'garden';
       if (world && world === built[id]) return;
       if (world) scene.remove(world.root);
-      world = built[id] = built[id] || builders[id]({ T, toon, part, canvasTexture, touch, reduceMotion });
+      world = built[id] = built[id] || builders[id]({ T, toon, part, canvasTexture, touch, reduceMotion, wx, U });
       scene.add(world.root);
       scene.background = world.background;
       scene.fog = world.fog;
@@ -636,6 +636,33 @@
       }
     }
 
+    // ---------- who is who, when both are the same vegetable ----------
+    const tags = [null, null];
+    function drawTags(s, labels) {
+      const same = s.fighters[0].id === s.fighters[1].id;
+      for (const f of s.fighters) {
+        let tag = tags[f.side];
+        if (same && (!tag || tag.userData.text !== labels[f.side])) {
+          if (tag) {
+            scene.remove(tag);
+            tag.material.map.dispose();
+            tag.material.dispose();
+          }
+          const map = canvasTexture(320, 80, (g) => {
+            g.scale(2, 2);
+            SW.render.nameTag(g, labels[f.side], f.side, 80, 20);
+          });
+          tag = tags[f.side] = new T.Sprite(new T.SpriteMaterial({ map, transparent: true, depthTest: false }));
+          tag.scale.set(1.6, 0.4, 1);
+          tag.userData.text = labels[f.side];
+          scene.add(tag);
+        }
+        if (!tag) continue;
+        tag.visible = same && !f.ko;
+        tag.position.set(wx(f.x), wy(f.y - f.def.box.h - 34), 0.6);
+      }
+    }
+
     // ---------- state ----------
     let views = [];
     let viewKey = '';
@@ -670,6 +697,10 @@
         } else if (e.type === 'armor') {
           burst(e.x, e.y, '#BFE3A0', 14, 280, 6);
           kick(0.04, 0.1);
+        } else if (e.type === 'dodge') {
+          burst(e.x, e.y, '#FFFFFF', 16, 280, 5, 0);
+          const v = views[e.target];
+          if (v) v.squashV -= 6;
         } else if (e.type === 'parry') {
           burst(e.x, e.y, '#7FDBFF', 22, 360, 6, 0);
           burst(e.x, e.y, '#FFFFFF', 12, 240, 5, 0);
@@ -732,7 +763,9 @@
       const z = reduceMotion ? 0 : cam.zoom;
       const sway = reduceMotion ? 0 : Math.sin(tWorld * 0.35) * 0.12;
       let x = cam.x + (cam.zoomX - cam.x) * z * 0.5 + sway;
-      let y = 1.9 - z * 0.5;
+      const high = Math.max(0, ...s.fighters.map((f) => (f.ko ? 0 : wy(f.y) - 0.7)));
+      cam.lift += (high * 0.55 - cam.lift) * (1 - Math.exp(-dt * 9));
+      let y = 1.9 + cam.lift - z * 0.5;
       const d = cam.dist - z * 2;
       if (cam.shake > 0) {
         cam.shake -= dt;
@@ -742,7 +775,7 @@
         if (cam.shake <= 0) cam.amp = 0;
       }
       camera.position.set(x, y, d);
-      camera.lookAt(x - sway * 0.5, 1.3 - z * 0.25, 0);
+      camera.lookAt(x - sway * 0.5, 1.3 + cam.lift - z * 0.25, 0);
     }
 
     function resize() {
@@ -760,11 +793,12 @@
       syncFighters(s);
       tWorld += dt;
       setWorld(s.arena);
-      world.update(dt);
+      world.update(dt, s);
       const order = views;
       for (let i = 0; i < order.length; i++) poseFighter(order[i], s.fighters[i], dt);
       effects(s, dt);
       drawShots(s.projectiles, dt);
+      drawTags(s, labels);
       updateParticles(dt);
       updateCamera(s, dt);
       gl.render(scene, camera);

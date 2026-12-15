@@ -171,5 +171,185 @@
     };
   }
 
-  SW.worlds3d = { fridge };
+  // A kitchen table in the morning sun, set for breakfast. The rolling pin is the rule.
+  function kitchen({ T, toon, part, canvasTexture, touch, reduceMotion, wx, U }) {
+    const root = new T.Group();
+    const still = { shadow: false };
+    const add = (mesh, x, y, z) => {
+      mesh.position.set(x, y, z);
+      root.add(mesh);
+      return mesh;
+    };
+    const box = (w, h, d, color, opts) => part(new T.BoxGeometry(w, h, d), toon(color), opts || still);
+    const tube = (top, bottom, h, color, seg) => part(new T.CylinderGeometry(top, bottom, h, seg || 24), toon(color), still);
+    const ball = (r, color) => part(new T.SphereGeometry(r, 20, 14), toon(color), still);
+
+    root.add(new T.HemisphereLight('#FFF6E4', '#B98B5E', 1.2));
+    const sun = new T.DirectionalLight('#FFEBC2', 1.9);
+    sun.position.set(5, 9, 5);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(touch ? 512 : 1024, touch ? 512 : 1024);
+    Object.assign(sun.shadow.camera, { left: -7, right: 7, top: 5, bottom: -3, near: 1, far: 25 });
+    sun.shadow.bias = -0.0015;
+    root.add(sun);
+
+    // Tiled wall with a window.
+    const tiles = canvasTexture(128, 128, (g, w, h) => {
+      g.fillStyle = '#FBE9C6';
+      g.fillRect(0, 0, w, h);
+      g.strokeStyle = '#EBCF9C';
+      g.lineWidth = 5;
+      g.strokeRect(0, 0, w, h);
+    });
+    tiles.repeat.set(20, 10);
+    add(new T.Mesh(new T.PlaneGeometry(40, 20), toon('#FFFFFF', { map: tiles })), 0, 4, -12);
+    const view = canvasTexture(256, 192, (g, w, h) => {
+      const sky = g.createLinearGradient(0, 0, 0, h);
+      sky.addColorStop(0, '#7CC8F2');
+      sky.addColorStop(1, '#DFF3FB');
+      g.fillStyle = sky;
+      g.fillRect(0, 0, w, h);
+      g.fillStyle = '#FFE27A';
+      g.beginPath();
+      g.arc(196, 50, 24, 0, Math.PI * 2);
+      g.fill();
+      g.fillStyle = '#8CC665';
+      g.beginPath();
+      g.ellipse(70, h + 10, 130, 60, 0, 0, Math.PI * 2);
+      g.ellipse(210, h + 20, 110, 60, 0, 0, Math.PI * 2);
+      g.fill();
+    });
+    add(new T.Mesh(new T.PlaneGeometry(7, 5), new T.MeshBasicMaterial({ map: view })), 0, 4.6, -11.9);
+    for (const [w, h, x, y] of [[7.5, 0.3, 0, 7.2], [7.9, 0.36, 0, 2], [0.3, 5.2, -3.6, 4.6], [0.3, 5.2, 3.6, 4.6], [0.16, 5, 0, 4.6], [7, 0.16, 0, 4.9]]) {
+      add(box(w, h, 0.3, '#FFFFFF'), x, y, -11.8);
+    }
+    for (const s of [-1, 1]) {
+      for (let i = 0; i < 4; i++) {
+        const fold = tube(0.36, 0.46, 5.8, i % 2 ? '#E5412D' : '#F06A55', 10);
+        add(fold, s * (3.5 + i * 0.6), 4.6, -11.4);
+      }
+    }
+
+    // The counter at the back, with a pot and a kettle.
+    add(box(30, 2.4, 2.6, '#7FB3A6'), 0, -0.7, -10);
+    add(box(30.4, 0.25, 2.9, '#F4EFE6'), 0, 0.6, -10);
+    add(tube(1.3, 1.2, 1.5, '#D9483B'), -7.6, 1.5, -10);
+    add(tube(1.38, 1.38, 0.16, '#8E2A22'), -7.6, 2.3, -10);
+    add(ball(0.18, '#2B2118'), -7.6, 2.5, -10);
+    const kettle = add(ball(1, '#B9C7D1'), 7.4, 1.6, -10);
+    kettle.scale.y = 0.95;
+    const spout = add(tube(0.14, 0.26, 1.2, '#B9C7D1', 12), 6.3, 1.9, -10);
+    spout.rotation.z = 0.8;
+    const grip = add(part(new T.TorusGeometry(0.7, 0.1, 8, 20, Math.PI), toon('#2B2118'), still), 7.4, 2.4, -10);
+    grip.rotation.z = 0;
+
+    // The table: warm wood under a checked cloth.
+    const wood = canvasTexture(512, 128, (g, w, h) => {
+      g.fillStyle = '#B97A42';
+      g.fillRect(0, 0, w, h);
+      g.strokeStyle = 'rgba(84,48,20,0.4)';
+      g.lineWidth = 3;
+      for (let i = 0; i < 6; i++) g.strokeRect(-4, i * (h / 6), w + 8, h / 6);
+    });
+    wood.repeat.set(2, 1);
+    const table = add(part(new T.BoxGeometry(24, 0.4, 9), toon('#FFFFFF', { map: wood }), { thick: true, shadow: false }), 0, -0.24, -1.8);
+    table.receiveShadow = true;
+    const check = canvasTexture(128, 128, (g, w, h) => {
+      g.fillStyle = '#FFFFFF';
+      g.fillRect(0, 0, w, h);
+      g.fillStyle = 'rgba(62,124,196,0.42)';
+      g.fillRect(0, 0, w / 2, h);
+      g.fillRect(0, 0, w, h / 2);
+    });
+    check.repeat.set(13, 5);
+    const cloth = add(part(new T.BoxGeometry(11.4, 0.06, 4.4), toon('#FFFFFF', { map: check }), still), 0, -0.032, 0.7);
+    cloth.receiveShadow = true;
+
+    // Breakfast, seen from a vegetable's height.
+    const shaker = (x, color, holes) => {
+      add(tube(0.5, 0.62, 1.7, '#F3FBFF'), x, 0.85, -3.6);
+      add(tube(0.56, 0.64, 1, color), x, 0.5, -3.6);
+      const cap = add(part(new T.SphereGeometry(0.52, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), toon('#C9D3DA'), still), x, 1.7, -3.6);
+      cap.scale.y = 0.85;
+      for (let i = 0; i < holes; i++) add(new T.Mesh(new T.SphereGeometry(0.05, 8, 6), new T.MeshBasicMaterial({ color: '#2B2118' })), x - 0.16 * (holes - 1) * 0.5 + i * 0.16, 2.02, -3.22);
+    };
+    shaker(-2.9, '#FFFFFF', 3);
+    shaker(-1.5, '#4A4038', 2);
+    const mugX = 1.4;
+    add(tube(0.85, 0.78, 1.7, '#FFC21A'), mugX, 0.85, -3.8);
+    add(tube(0.76, 0.76, 0.06, '#5B3418'), mugX, 1.69, -3.8);
+    add(part(new T.TorusGeometry(0.42, 0.11, 10, 20), toon('#FFC21A'), still), mugX + 1.05, 0.9, -3.8);
+    const loaf = add(ball(1, '#C98438'), -5.8, 0.75, -4);
+    loaf.scale.set(1.6, 0.85, 0.8);
+    for (let i = 0; i < 3; i++) {
+      const cut = add(new T.Mesh(new T.CapsuleGeometry(0.06, 0.6, 4, 8), toon('#F2D19A')), -6.5 + i * 0.7, 1.4, -3.45);
+      cut.rotation.z = -0.5;
+    }
+    const bowl = add(part(new T.SphereGeometry(1.5, 28, 14, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), toon('#3E7CC4', { side: T.DoubleSide }), still), 5.3, 1.2, -4);
+    bowl.scale.y = 0.8;
+    for (const [x, y, r, color] of [[4.6, 1.5, 0.62, '#D6362B'], [5.7, 1.55, 0.66, '#FF9A2E'], [5.15, 2.05, 0.55, '#8CC63F'], [6.25, 1.7, 0.5, '#D6362B']]) add(ball(r, color), x, y, -4);
+
+    // Steam over the mug.
+    const puffTex = canvasTexture(64, 64, (g) => {
+      const grad = g.createRadialGradient(32, 32, 2, 32, 32, 30);
+      grad.addColorStop(0, 'rgba(255,255,255,0.8)');
+      grad.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = grad;
+      g.fillRect(0, 0, 64, 64);
+    });
+    const steam = [0, 1, 2].map((i) => {
+      const m = add(new T.Mesh(new T.PlaneGeometry(0.8, 0.8), new T.MeshBasicMaterial({ map: puffTex, transparent: true, depthWrite: false })), mugX, 2 + i * 0.5, -3.7);
+      m.userData.t = i / 3;
+      return m;
+    });
+
+    // The rolling pin: lies across the table and rolls along it.
+    const R = SW.engine.WORLDS.kitchen.pin.r * U * 1.15;
+    const pin = new T.Group();
+    const grain = canvasTexture(64, 64, (g, w, h) => {
+      g.fillStyle = '#E2AC68';
+      g.fillRect(0, 0, w, h);
+      g.fillStyle = '#B97A3C';
+      g.fillRect(0, 0, 10, h);
+      g.fillRect(32, 0, 10, h);
+    });
+    const roll = part(new T.CylinderGeometry(R, R, 2.6, 20), toon('#FFFFFF', { map: grain }), { thick: true });
+    roll.rotation.x = Math.PI / 2;
+    pin.add(roll);
+    for (const s of [-1, 1]) {
+      const handle = part(new T.CylinderGeometry(R * 0.42, R * 0.42, 0.6, 12), toon('#C0392B'));
+      handle.rotation.x = Math.PI / 2;
+      handle.position.z = s * 1.6;
+      pin.add(handle);
+    }
+    pin.position.y = R;
+    pin.visible = false;
+    root.add(pin);
+
+    return {
+      root,
+      background: new T.Color('#FBE9C6'),
+      fog: null,
+      dust: '#FFFFFF', // flour
+      update(dt, s) {
+        const p = s.pin;
+        pin.visible = !!p;
+        if (p) {
+          const x = wx(p.x);
+          pin.position.x = x;
+          // Rocks in place as a warning, then rolls.
+          pin.rotation.z = p.warn > 0 ? (reduceMotion ? 0 : Math.sin(p.warn * 22) * 0.35) : -x / R;
+        }
+        if (reduceMotion) return;
+        for (const m of steam) {
+          m.userData.t = (m.userData.t + dt * 0.35) % 1;
+          const t = m.userData.t;
+          m.position.set(mugX + Math.sin(t * 6) * 0.15, 1.9 + t * 1.8, -3.7);
+          m.material.opacity = Math.sin(t * Math.PI) * 0.7;
+        }
+      },
+    };
+  }
+
+  SW.worlds3d = { fridge, kitchen };
 })((globalThis.SW = globalThis.SW || {}));

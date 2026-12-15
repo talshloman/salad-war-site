@@ -153,6 +153,8 @@
         } else if (e.type === 'armor') {
           burst(e.x, e.y, '#BFE3A0', 10, 240, 6);
           kick(3, 0.1);
+        } else if (e.type === 'dodge') {
+          burst(e.x, e.y, '#FFFFFF', 12, 260, 5, 0);
         } else if (e.type === 'parry') {
           burst(e.x, e.y, '#7FDBFF', 16, 340, 6, 0);
           burst(e.x, e.y, '#FFFFFF', 10, 220, 5, 0);
@@ -913,6 +915,9 @@
       for (const f of order) drawFighter(f);
       for (const f of s.fighters) drawFlame(f);
       for (const p of s.projectiles) drawProjectile(p);
+      if (s.fighters[0].id === s.fighters[1].id) {
+        for (const f of s.fighters) if (!f.ko) nameTag(ctx, labels[f.side], f.side, f.x, f.y - f.def.box.h - 34);
+      }
       drawParticles(dt);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       drawHud(s, labels, dt);
@@ -933,5 +938,25 @@
     };
   }
 
-  SW.render = { create, pose };
+  // Two of the same vegetable can swap sides: say who is who, over their heads.
+  function nameTag(g, text, side, x, y) {
+    g.save();
+    g.font = '800 20px Rubik, "Segoe UI", Arial, sans-serif';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.direction = SW.i18n.dir();
+    const w = g.measureText(text).width + 22;
+    g.fillStyle = side === 0 ? '#FFE066' : '#FFFFFF';
+    g.strokeStyle = '#2B2118';
+    g.lineWidth = 3;
+    g.beginPath();
+    g.roundRect(x - w / 2, y - 15, w, 30, 15);
+    g.fill();
+    g.stroke();
+    g.fillStyle = '#2B2118';
+    g.fillText(text, x, y + 1);
+    g.restore();
+  }
+
+  SW.render = { create, pose, nameTag };
 })((globalThis.SW = globalThis.SW || {}));
