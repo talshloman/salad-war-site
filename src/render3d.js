@@ -22,7 +22,7 @@
     }
   }
 
-  function create(canvas, hudCanvas) {
+  function create(canvas, hudCanvas, opts) {
     const T = globalThis.THREE;
     const C = SW.engine.C;
     const hud = SW.render.create(hudCanvas, { hud: true });
@@ -34,6 +34,7 @@
     // Phones have dense screens and small GPUs: fewer pixels there.
     const touch = !!(globalThis.matchMedia && globalThis.matchMedia('(pointer: coarse)').matches);
     gl.setPixelRatio(Math.min(globalThis.devicePixelRatio || 1, touch ? 1 : 1.75));
+    canvas.addEventListener('webglcontextlost', () => opts && opts.onLost && opts.onLost(), { once: true });
     gl.shadowMap.enabled = true;
     gl.shadowMap.type = T.PCFShadowMap;
     gl.outputColorSpace = T.SRGBColorSpace;
@@ -51,6 +52,7 @@
     // Ink outline: the back faces pushed out along the normals.
     function inkMaterial(width) {
       const m = new T.MeshBasicMaterial({ color: INK, side: T.BackSide });
+      m.userData.ink = width;
       m.onBeforeCompile = (sh) => {
         sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\ntransformed += normal * ${width.toFixed(4)};`);
       };
@@ -69,6 +71,58 @@
         mesh.add(edge);
       }
       return mesh;
+    }
+
+    // Scenery is hundreds of small meshes, and every one costs a draw. Join all the plain
+    // coloured ones that never move into a few big meshes (live: the ones that do move).
+    function bake(root, live) {
+      root.updateMatrixWorld(true);
+      const groups = new Map();
+      const done = [];
+      const collect = (o) => {
+        if (live.includes(o)) return;
+        o.children.forEach(collect);
+        const m = o.material;
+        if (!o.isMesh || o.isInstancedMesh || Array.isArray(m) || m.transparent || m.map) return;
+        const ink = m.userData.ink || 0;
+        if ((!ink && !m.isMeshToonMaterial) || o.matrixWorld.determinant() <= 0) return;
+        const key = ink ? 'ink' : [m.side, o.castShadow, o.receiveShadow].join();
+        if (!groups.has(key)) groups.set(key, { ink, from: o, pos: [], norm: [], col: [], index: [] });
+        const g = groups.get(key);
+        const { position, normal } = o.geometry.attributes;
+        const turn = new T.Matrix3().getNormalMatrix(o.matrixWorld);
+        const first = g.pos.length / 3;
+        const p = new T.Vector3();
+        const n = new T.Vector3();
+        for (let i = 0; i < position.count; i++) {
+          n.fromBufferAttribute(normal, i);
+          p.fromBufferAttribute(position, i).addScaledVector(n, ink).applyMatrix4(o.matrixWorld);
+          n.applyMatrix3(turn).normalize();
+          g.pos.push(p.x, p.y, p.z);
+          g.norm.push(n.x, n.y, n.z);
+          if (!ink) g.col.push(m.color.r, m.color.g, m.color.b);
+        }
+        const index = o.geometry.index;
+        for (let i = 0; i < (index ? index.count : position.count); i++) g.index.push(first + (index ? index.getX(i) : i));
+        done.push(o);
+      };
+      collect(root);
+      for (const o of done) {
+        for (const child of [...o.children]) if (!done.includes(child)) root.attach(child);
+        o.removeFromParent();
+      }
+      for (const g of groups.values()) {
+        const geo = new T.BufferGeometry();
+        geo.setAttribute('position', new T.Float32BufferAttribute(g.pos, 3));
+        geo.setAttribute('normal', new T.Float32BufferAttribute(g.norm, 3));
+        if (!g.ink) geo.setAttribute('color', new T.Float32BufferAttribute(g.col, 3));
+        geo.setIndex(g.index);
+        const mat = g.ink ? new T.MeshBasicMaterial({ color: INK, side: T.BackSide }) : toon('#FFFFFF', { vertexColors: true, side: g.from.material.side });
+        const mesh = new T.Mesh(geo, mat);
+        mesh.castShadow = !g.ink && g.from.castShadow;
+        mesh.receiveShadow = !g.ink && g.from.receiveShadow;
+        root.add(mesh);
+      }
     }
 
     // A unit cylinder stretched between two points (arms, legs).
@@ -235,6 +289,7 @@
         background: sky,
         fog: new T.Fog('#E4F2E4', 18, 46),
         dust: '#EED9B5',
+        live: clouds,
         update(dt) {
           for (const c of clouds) {
             c.position.x += c.userData.speed * dt;
@@ -246,13 +301,28 @@
     // Worlds are built the first time they are needed; only one is in the scene.
     const builders = { garden: buildGarden, ...SW.worlds3d };
     const built = {};
+    let low = false;
+    const noShadows = () => world.root.traverse((o) => o.isLight && (o.castShadow = false));
+    // For slow devices: fewer pixels, and no cast shadows (the round one under each fighter stays).
+    function lower() {
+      if (low) return;
+      low = true;
+      gl.setPixelRatio(gl.getPixelRatio() * 0.65);
+      noShadows();
+      resize();
+    }
     let world = null;
     function setWorld(arena) {
       const id = Object.hasOwn(builders, arena) ? arena : 'garden';
       if (world && world === built[id]) return;
       if (world) scene.remove(world.root);
-      world = built[id] = built[id] || builders[id]({ T, toon, part, canvasTexture, touch, reduceMotion, wx, U });
+      if (!built[id]) {
+        built[id] = builders[id]({ T, toon, part, canvasTexture, touch, reduceMotion, wx, U });
+        bake(built[id].root, built[id].live || []);
+      }
+      world = built[id];
       scene.add(world.root);
+      if (low) noShadows();
       scene.background = world.background;
       scene.fog = world.fog;
     }
@@ -815,7 +885,7 @@
       hud.reset();
     }
 
-    return { draw, onEvents, showBanner: hud.showBanner, callout: hud.callout, resize, reset, is3d: true };
+    return { draw, onEvents, showBanner: hud.showBanner, callout: hud.callout, resize, reset, lower, is3d: true };
   }
 
   SW.render3d = { available, create };

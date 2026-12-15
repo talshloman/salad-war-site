@@ -114,32 +114,63 @@
     rec.textContent = t('menu.record', { n: state.stats.runsWon });
   }
 
-  // 2D or 3D drawing. Three.js is loaded only when 3D is on; if it cannot load
-  // (file://, no WebGL) the game stays in 2D.
+  // 2D or 3D drawing ('auto' picks, see graphics.js). Three.js is loaded only for 3D; if it
+  // cannot load (file://, no WebGL) the game stays in 2D. Never changes in the middle of a fight.
   let r3d = null;
-  async function setGraphics(mode, quiet) {
-    let used = '2d';
-    if (mode === '3d') {
-      try {
-        if (!globalThis.THREE) globalThis.THREE = await import(new URL('vendor/three/three.module.js', document.baseURI).href);
-        if (!r3d && SW.render3d.available()) r3d = SW.render3d.create($('#game3d'), $('#game'));
-        if (r3d) {
-          renderer = r3d;
-          used = '3d';
-        }
-      } catch (e) {
-        console.warn('3D unavailable, using 2D', e && e.message);
-      }
+  let lost3d = false; // the graphics chip gave up in this visit
+  let asked = 0;
+  let waiting = null; // what to draw with from the next fight on
+  let watch = SW.graphics.speedWatch();
+
+  async function load3d() {
+    if (lost3d) return null;
+    try {
+      if (!globalThis.THREE) globalThis.THREE = await import(new URL('vendor/three/three.module.js', document.baseURI).href);
+      if (!r3d && SW.render3d.available()) r3d = SW.render3d.create($('#game3d'), $('#game'), { onLost });
+    } catch (e) {
+      console.warn('3D unavailable, using 2D', e && e.message);
     }
-    if (used === '2d') renderer = SW.render.create($('#game'));
-    $('#stage').classList.toggle('is-3d', used === '3d');
+    return r3d;
+  }
+
+  function drawWith(next) {
+    waiting = null;
+    renderer = next || SW.render.create($('#game'));
+    $('#stage').classList.toggle('is-3d', !!renderer.is3d);
+    gfxLabel();
+  }
+
+  async function setGraphics(mode, quiet) {
+    const me = ++asked;
     if (!quiet) {
       state.settings.graphics = mode;
       persist();
-      log.event('graphics_set', { mode, used });
     }
-    gfxLabel();
-    return used;
+    const want = mode === 'auto' ? SW.graphics.auto({ ...SW.graphics.device(), slow: state.settings.slow3d }) : mode;
+    const next = want === '3d' ? await load3d() : null;
+    if (me !== asked) return; // changed again while loading
+    if (!quiet) log.event('graphics_set', { mode, used: next ? '3d' : '2d' });
+    if (currentScreen === 'game') waiting = { next };
+    else drawWith(next);
+  }
+
+  // The 3D picture is gone for good: go on in 2D at once, even in a fight.
+  function onLost() {
+    lost3d = true;
+    r3d = null;
+    asked++;
+    drawWith(null);
+  }
+
+  function watchSpeed(secs) {
+    if (!renderer.is3d || app.paused || app.match.phase !== 'fight') return;
+    const verdict = watch.frame(secs);
+    if (verdict === 'lower') renderer.lower();
+    else if (verdict === 'leave' && state.settings.graphics === 'auto') {
+      state.settings.slow3d = true;
+      persist();
+      waiting = { next: null };
+    }
   }
 
   function gfxLabel() {
@@ -259,14 +290,17 @@
     startMatch({ p1: app.picks[0], p2: app.picks[1], ai: app.mode === '1p' ? app.level : null, arena: pickArena() });
   }
 
-  // Quick fights get a random arena. Worlds need 3D, and the feature to be on;
-  // ?worlds=fridge (development only) always picks that one.
+  // Quick fights get a random arena, not the same one twice in a row. Worlds need 3D;
+  // the look-only arenas are 2D drawings, and in 3D they are all the garden.
+  // ?worlds=fridge always picks that one.
+  let lastArena = null;
   function pickArena() {
     const worlds = renderer.is3d && SW.feature('worlds') ? Object.keys(SW.engine.WORLDS) : [];
     const asked = new URLSearchParams(location.search).get('worlds');
     if (worlds.includes(asked)) return asked;
-    const all = [...SW.engine.ARENAS, ...worlds];
-    return all[Math.floor(Math.random() * all.length)];
+    const all = (worlds.length ? ['garden', ...worlds] : SW.engine.ARENAS).filter((a) => a !== lastArena);
+    lastArena = all[Math.floor(Math.random() * all.length)];
+    return lastArena;
   }
 
   // ---------- the run ----------
@@ -458,6 +492,9 @@
   function startMatch(opts) {
     if (opts) app.matchOpts = opts;
     const o = app.matchOpts;
+    if (waiting) drawWith(waiting.next);
+    if (!renderer.is3d && Object.hasOwn(SW.engine.WORLDS, o.arena || '')) o.arena = 'garden'; // a rematch after 3D was dropped
+    watch.restart();
     app.picks = [o.p1, o.p2];
     app.match = SW.engine.createMatch({ p1: o.p1, p2: o.p2, mods: o.mods, arena: o.arena });
     app.cpu = o.ai ? SW.ai.create(o.ai) : null;
@@ -707,6 +744,7 @@
       <li>${t('help.tip.armor')}</li>
       <li>${t('help.tip.special')}</li>
       <li>${t('help.tip.time')}</li>
+      <li>${t('help.tip.worlds')}</li>
       <li>${keys}</li>
       <li>${t('help.tip.access', { r: '<kbd>R</kbd>' })}</li>
     </ul>`;
@@ -762,6 +800,7 @@
       app.running = false;
       return;
     }
+    watchSpeed((now - app.lastT) / 1000);
     const frame = Math.min(0.1, (now - app.lastT) / 1000) * state.settings.speed;
     app.lastT = now;
     const s = app.match;
@@ -793,6 +832,7 @@
     app.match = null;
     refreshMenu();
     show('menu');
+    if (waiting) drawWith(waiting.next);
   }
 
   function onAction(action) {
@@ -841,7 +881,7 @@
         break;
       }
       case 'gfx':
-        setGraphics(state.settings.graphics === '3d' ? '2d' : '3d');
+        setGraphics(renderer.is3d ? '2d' : '3d');
         break;
       case 'speed':
         nextSpeed();
@@ -893,6 +933,12 @@
     SW.i18n.setLang(state.settings.lang);
     renderer = SW.render.create($('#game'));
     if (state.settings.graphics === '3d') setGraphics('3d', true);
+    else if (state.settings.graphics === 'auto') {
+      // After the menu is up, so the larger download does not delay it.
+      const later = () => (globalThis.requestIdleCallback || setTimeout)(() => state.settings.graphics === 'auto' && setGraphics('auto', true));
+      if (document.readyState === 'complete') later();
+      else window.addEventListener('load', later, { once: true });
+    }
     buildMenu();
     applyStatic();
     SW.input.attach(window);

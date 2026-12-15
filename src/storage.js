@@ -12,7 +12,7 @@
   function defaults() {
     return {
       v: VERSION,
-      settings: { lang: 'he', muted: false, level: 'normal', analytics: true, graphics: '2d', speed: 1 },
+      settings: { lang: 'he', muted: false, level: 'normal', analytics: true, graphics: 'auto', slow3d: false, speed: 1 },
       run: null,
       stats: { runsStarted: 0, runsWon: 0, runsLost: 0, fightsWon: 0, bestLevel: null },
     };
@@ -44,7 +44,9 @@
     if (SW.i18n && SW.i18n.LANGS.includes(s.lang)) out.settings.lang = s.lang;
     if (typeof s.muted === 'boolean') out.settings.muted = s.muted;
     if (typeof s.analytics === 'boolean') out.settings.analytics = s.analytics;
-    if (s.graphics === '2d' || s.graphics === '3d') out.settings.graphics = s.graphics;
+    // '2d' used to be saved for everyone, also without a choice. Since 'auto' exists, slow3d is saved too.
+    if (s.graphics === '3d' || (s.graphics === '2d' && typeof s.slow3d === 'boolean')) out.settings.graphics = s.graphics;
+    if (typeof s.slow3d === 'boolean') out.settings.slow3d = s.slow3d;
     if (SPEEDS.includes(s.speed)) out.settings.speed = s.speed;
     if (LEVELS.includes(s.level)) out.settings.level = s.level;
     out.run = data.run && SW.run ? SW.run.restore(data.run) : null;

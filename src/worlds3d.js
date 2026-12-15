@@ -1,6 +1,7 @@
 // 3D worlds that have their own rule (the rule itself is in engine.js, WORLDS).
 // Hidden behind the "worlds" feature in config.js. Each builder gets the 3D
-// renderer's tools and returns { root, background, fog, dust, update }.
+// renderer's tools and returns { root, background, fog, dust, live, update }.
+// live: objects that move. Everything else is joined into one mesh and cannot.
 (function (SW) {
   'use strict';
 
@@ -331,6 +332,7 @@
       background: new T.Color('#FBE9C6'),
       fog: null,
       dust: '#FFFFFF', // flour
+      live: [pin],
       update(dt, s) {
         const p = s.pin;
         pin.visible = !!p;
@@ -401,7 +403,7 @@
       tex.repeat.set(5, 1);
       return tex;
     };
-    const pieceGeo = new T.SphereGeometry(1, 14, 10);
+    const pieces = []; // every fruit on the stalls: drawn together, see below
     const stall = (x, color, kinds) => {
       const awning = add(part(new T.BoxGeometry(5, 0.12, 2.2), toon('#FFFFFF', { map: stripes(color) }), still), x, 4.5, -5);
       awning.rotation.x = 0.35;
@@ -415,8 +417,7 @@
         for (let row = 0; row < 3; row++) {
           const n = (kind.n || 4) - row;
           for (let k = 0; k < n; k++) {
-            const m = add(part(pieceGeo, toon(kind.color), still), cx + (k - (n - 1) / 2) * (1.25 / (kind.n || 4)), 1.12 + row * 0.23, -4.1 - row * 0.28);
-            m.scale.set(kind.r, kind.r * (kind.tall || 1), kind.r);
+            pieces.push({ color: kind.color, r: kind.r, tall: kind.tall || 1, x: cx + (k - (n - 1) / 2) * (1.25 / (kind.n || 4)), y: 1.12 + row * 0.23, z: -4.1 - row * 0.28 });
           }
         }
         // A price sign, with the shekel mark.
@@ -437,6 +438,20 @@
     stall(-5, '#D9483B', [{ color: '#FF9A2E', r: 0.2, price: 5 }, { color: '#5B2A6E', r: 0.17, tall: 1.6, price: 4 }, { color: '#8CC63F', r: 0.2, price: 7 }]);
     stall(0.2, '#2E8B57', [{ color: '#FFE23B', r: 0.18, tall: 1.15, price: 3 }, { color: '#D6362B', r: 0.2, price: 6 }, { color: '#F2B63C', r: 0.2, price: 8 }]);
     stall(5.4, '#3E7CC4', [{ color: '#4E9A3B', r: 0.16, tall: 1.7, price: 4 }, { color: '#B3204D', r: 0.21, price: 9 }, { color: '#F7C59F', r: 0.2, price: 6 }]);
+
+    // One draw for all the fruit and one for their ink lines, instead of two for each.
+    const pieceGeo = new T.SphereGeometry(1, 14, 10);
+    const fruit = new T.InstancedMesh(pieceGeo, toon('#FFFFFF'), pieces.length);
+    const line = new T.InstancedMesh(pieceGeo, new T.MeshBasicMaterial({ color: '#2B2118', side: T.BackSide }), pieces.length);
+    const m4 = new T.Matrix4();
+    const tint = new T.Color();
+    const INK = 0.013;
+    pieces.forEach((p, i) => {
+      fruit.setMatrixAt(i, m4.makeScale(p.r, p.r * p.tall, p.r).setPosition(p.x, p.y, p.z));
+      fruit.setColorAt(i, tint.set(p.color));
+      line.setMatrixAt(i, m4.makeScale(p.r + INK, p.r * p.tall + INK, p.r + INK).setPosition(p.x, p.y, p.z));
+    });
+    root.add(fruit, line);
 
     // Lights on a string across the street.
     const bulbs = [];
@@ -517,6 +532,7 @@
       background: new T.Color('#9ED8F5'),
       fog: null,
       dust: '#E9C9A0',
+      live: [lemon, mark],
       update(dt, s) {
         clock += dt;
         const l = s.lemon;

@@ -11,7 +11,7 @@
     umamiWebsiteId: '3a2d3c02-2d85-4d75-89ab-e1fde1dded01',
     // Unfinished features. false = players never see them.
     features: Object.freeze({
-      worlds: false, // 3D worlds with their own rule
+      worlds: true, // 3D worlds with their own rule
     }),
   });
 

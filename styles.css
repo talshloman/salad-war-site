@@ -459,6 +459,8 @@ kbd {
 #game3d { display: none; position: absolute; inset: 0; width: 100%; height: 100%; }
 .stage.is-3d #game3d { display: block; }
 .stage.is-3d #game { position: relative; z-index: 1; }
+/* Above both canvases, or they cannot be pressed in 3D. */
+.game-btns, .touch { z-index: 2; }
 
 /* Menu: one column; on a phone held sideways, logo beside the buttons. */
 .menu-brand, .menu-main { display: flex; flex-direction: column; align-items: center; gap: inherit; }

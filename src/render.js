@@ -611,6 +611,29 @@
       ctx.stroke();
     }
 
+    // Worlds are 3D, but if 3D dies in the middle of a fight their rule must stay visible.
+    function drawWorldThings(s) {
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 4;
+      if (s.pin) {
+        ctx.fillStyle = '#D9A15B';
+        ctx.beginPath();
+        ctx.arc(s.pin.x, C.GROUND - s.pinRule.r, s.pinRule.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+      if (s.lemon) {
+        ctx.fillStyle = '#FFE23B';
+        ctx.beginPath();
+        ctx.ellipse(s.lemon.x, C.GROUND + 4, 34, 7, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.ellipse(s.lemon.x, s.lemon.y, s.lemonRule.r * 1.25, s.lemonRule.r, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+    }
+
     function drawFighter(f) {
       const d = f.def;
       const P = pose(f);
@@ -935,6 +958,7 @@
       for (const f of order) drawFighter(f);
       for (const f of s.fighters) drawFlame(f);
       for (const p of s.projectiles) drawProjectile(p);
+      drawWorldThings(s);
       if (s.fighters[0].id === s.fighters[1].id) {
         for (const f of s.fighters) if (!f.ko) nameTag(ctx, labels[f.side], f.side, f.x, f.y - f.def.box.h - 34);
       }
