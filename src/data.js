@@ -38,7 +38,7 @@
       flavor: 'spicy',
       color: '#D9291C',
       chip: '#F9B4A8',
-      hp: 80,
+      hp: 90, // still the lowest; 80 was too little once combos came in
       speed: 310,
       jump: 740,
       box: { w: 76, h: 150 },
