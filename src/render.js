@@ -57,6 +57,26 @@
       case 'attack': {
         const p = d.punch;
         const at = f.actionTime;
+        const blow = SW.engine.blow(f);
+        if (blow !== 'punch') {
+          const C = SW.engine.C;
+          const end = p.startup + (f.air ? C.AIR_ACTIVE : p.active);
+          const out = at < p.startup ? at / p.startup : 1 - clamp01((at - end) / (f.air ? C.AIR_RECOVERY : p.recovery));
+          if (blow === 'kick') {
+            // The front foot goes out past the body, which leans back.
+            P.legs[1] = [(100 + d.bodyHalfW + 24 - d.legs[1].foot[0]) * out, (f.air ? -14 : -48) * out];
+            P.legs[0] = f.air ? [4, -14 * out] : [0, 0];
+            P.rot = -0.28 * out;
+            P.hands[0][1] -= 20 * out;
+            P.hands[1][1] -= 14 * out;
+          } else {
+            // Pull back, then the whole body tips forward.
+            P.rot = at < p.startup ? -0.35 * out : (f.air ? 0.95 : 0.75) * out;
+            P.hands[0][0] -= 8 * out;
+            P.hands[1] = [lerp(front.hand[0], front.sh[0] - 4, out), lerp(front.hand[1], front.sh[1] + 34, out)];
+          }
+          break;
+        }
         const sh = front.sh;
         const out = [sh[0] + 62 + p.reach * 0.4, sh[1] - 8];
         const back2 = [front.hand[0] - 14, front.hand[1] + 6];

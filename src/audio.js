@@ -59,6 +59,10 @@
       noise(0.12, 0.35, 1400);
       tone(180, 0.12, 'square', 0.18, 90);
     },
+    kick: () => {
+      noise(0.1, 0.4, 700);
+      tone(120, 0.16, 'square', 0.2, 55);
+    },
     block: () => tone(900, 0.07, 'square', 0.12, 700),
     parry: () => {
       tone(1320, 0.09, 'triangle', 0.18);
@@ -69,6 +73,8 @@
       tone(220, 0.14, 'square', 0.18);
       tone(220, 0.14, 'square', 0.18, null, 0.2);
     },
+    lemon: () => tone(880, 0.25, 'triangle', 0.18, 440),
+    heal: () => [523, 784, 1047].forEach((f, i) => tone(f, 0.12, 'triangle', 0.18, null, i * 0.07)),
     finisher: () => {
       noise(0.2, 0.4, 900);
       tone(140, 0.25, 'square', 0.22, 60);

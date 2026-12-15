@@ -351,5 +351,189 @@
     };
   }
 
-  SW.worlds3d = { fridge, kitchen };
+  // A fruit and vegetable market. The greengrocer throws in a lemon: that is the rule.
+  function market({ T, toon, part, canvasTexture, touch, reduceMotion, wx, U }) {
+    const root = new T.Group();
+    const still = { shadow: false };
+    const add = (mesh, x, y, z) => {
+      mesh.position.set(x, y, z);
+      root.add(mesh);
+      return mesh;
+    };
+    const box = (w, h, d, color, opts) => part(new T.BoxGeometry(w, h, d), toon(color), opts || still);
+
+    root.add(new T.HemisphereLight('#FFF8E8', '#B59A7A', 1.25));
+    const sun = new T.DirectionalLight('#FFF0CC', 1.9);
+    sun.position.set(-5, 9, 6);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(touch ? 512 : 1024, touch ? 512 : 1024);
+    Object.assign(sun.shadow.camera, { left: -7, right: 7, top: 5, bottom: -3, near: 1, far: 25 });
+    sun.shadow.bias = -0.0015;
+    root.add(sun);
+
+    // Old stone houses at the end of the street.
+    const stone = canvasTexture(256, 256, (g, w, h) => {
+      g.fillStyle = '#EAD6AE';
+      g.fillRect(0, 0, w, h);
+      g.strokeStyle = '#CDB486';
+      g.lineWidth = 3;
+      for (let r = 0; r < 8; r++) {
+        for (let c = -1; c < 4; c++) g.strokeRect(c * 64 + (r % 2) * 32, r * 32, 64, 32);
+      }
+    });
+    stone.repeat.set(2, 2);
+    for (const [x, w, h, z] of [[-9, 8, 10, -12], [-1.2, 7, 8.4, -13], [6, 6.6, 9.6, -12.5], [12, 6, 8, -12]]) {
+      add(part(new T.BoxGeometry(w, h, 2), toon('#FFFFFF', { map: stone }), still), x, h / 2 - 0.6, z);
+      for (const s of [-1, 1]) {
+        add(box(1, 1.5, 0.1, '#3E7CA8'), x + s * w * 0.22, 5.6, z + 1.05);
+        add(box(1.3, 0.14, 0.3, '#F7EBCF'), x + s * w * 0.22, 4.75, z + 1.1);
+      }
+    }
+
+    // Stalls: crates of produce under striped awnings.
+    const stripes = (color) => {
+      const tex = canvasTexture(128, 32, (g, w, h) => {
+        g.fillStyle = '#FFFFFF';
+        g.fillRect(0, 0, w, h);
+        g.fillStyle = color;
+        g.fillRect(0, 0, w / 2, h);
+      });
+      tex.repeat.set(5, 1);
+      return tex;
+    };
+    const pieceGeo = new T.SphereGeometry(1, 14, 10);
+    const stall = (x, color, kinds) => {
+      const awning = add(part(new T.BoxGeometry(5, 0.12, 2.2), toon('#FFFFFF', { map: stripes(color) }), still), x, 4.5, -5);
+      awning.rotation.x = 0.35;
+      for (const s of [-1, 1]) add(box(0.14, 5.2, 0.14, '#8A5A2E'), x + s * 2.3, 1.95, -4.4);
+      add(box(4.7, 1, 1.7, '#A86E3A'), x, 0, -5);
+      kinds.forEach((kind, i) => {
+        const cx = x + (i - (kinds.length - 1) / 2) * 1.52;
+        const crate = add(box(1.42, 0.5, 1.25, '#D79B58'), cx, 0.78, -4.55);
+        crate.rotation.x = 0.25;
+        // A pile: five in front, then four, then three.
+        for (let row = 0; row < 3; row++) {
+          const n = (kind.n || 4) - row;
+          for (let k = 0; k < n; k++) {
+            const m = add(part(pieceGeo, toon(kind.color), still), cx + (k - (n - 1) / 2) * (1.25 / (kind.n || 4)), 1.12 + row * 0.23, -4.1 - row * 0.28);
+            m.scale.set(kind.r, kind.r * (kind.tall || 1), kind.r);
+          }
+        }
+        // A price sign, with the shekel mark.
+        const sign = canvasTexture(96, 64, (g, w, h) => {
+          g.fillStyle = '#FFF8DC';
+          g.fillRect(0, 0, w, h);
+          g.fillStyle = '#C0392B';
+          g.font = '800 40px Rubik, Arial, sans-serif';
+          g.textAlign = 'center';
+          g.textBaseline = 'middle';
+          g.direction = 'ltr';
+          g.fillText('₪' + kind.price, w / 2, h / 2 + 3);
+        });
+        add(box(0.04, 0.6, 0.04, '#8A5A2E'), cx + 0.45, 1.85, -4.75);
+        add(part(new T.BoxGeometry(0.66, 0.44, 0.04), toon('#FFFFFF', { map: sign }), still), cx + 0.45, 2.2, -4.72);
+      });
+    };
+    stall(-5, '#D9483B', [{ color: '#FF9A2E', r: 0.2, price: 5 }, { color: '#5B2A6E', r: 0.17, tall: 1.6, price: 4 }, { color: '#8CC63F', r: 0.2, price: 7 }]);
+    stall(0.2, '#2E8B57', [{ color: '#FFE23B', r: 0.18, tall: 1.15, price: 3 }, { color: '#D6362B', r: 0.2, price: 6 }, { color: '#F2B63C', r: 0.2, price: 8 }]);
+    stall(5.4, '#3E7CC4', [{ color: '#4E9A3B', r: 0.16, tall: 1.7, price: 4 }, { color: '#B3204D', r: 0.21, price: 9 }, { color: '#F7C59F', r: 0.2, price: 6 }]);
+
+    // Lights on a string across the street.
+    const bulbs = [];
+    for (let i = 0; i < 15; i++) {
+      const t = i / 14;
+      const bulb = new T.Mesh(new T.SphereGeometry(0.09, 10, 8), new T.MeshBasicMaterial({ color: ['#FFD84A', '#FF7B54', '#7FD1AE'][i % 3] }));
+      bulbs.push(add(bulb, -7 + t * 14, 5.3 - Math.sin(t * Math.PI) * 0.7, -3.6));
+    }
+    const cord = [];
+    for (let i = 0; i <= 28; i++) cord.push(new T.Vector3(-7 + i * 0.5, 5.4 - Math.sin((i / 28) * Math.PI) * 0.7, -3.6));
+    root.add(new T.Line(new T.BufferGeometry().setFromPoints(cord), new T.LineBasicMaterial({ color: '#4A3826' })));
+
+    // Paved street, and the big crate they fight on.
+    const paving = canvasTexture(128, 128, (g, w, h) => {
+      g.fillStyle = '#C9B694';
+      g.fillRect(0, 0, w, h);
+      g.strokeStyle = '#A8936E';
+      g.lineWidth = 4;
+      g.strokeRect(0, 0, w, h / 2);
+      g.strokeRect(-w / 2, h / 2, w, h / 2);
+      g.strokeRect(w / 2, h / 2, w, h / 2);
+    });
+    paving.repeat.set(16, 12);
+    const street = add(new T.Mesh(new T.PlaneGeometry(36, 24), toon('#FFFFFF', { map: paving })), 0, -0.6, -4);
+    street.rotation.x = -Math.PI / 2;
+    street.receiveShadow = true;
+    const planks = canvasTexture(512, 256, (g, w, h) => {
+      for (let i = 0; i < 6; i++) {
+        g.fillStyle = i % 2 ? '#DDAA6B' : '#E7B97C';
+        g.fillRect(0, (i * h) / 6, w, h / 6);
+        g.fillStyle = 'rgba(96,58,22,0.55)';
+        g.fillRect(0, (i * h) / 6, w, 4);
+        for (const x of [24, w - 24]) {
+          g.beginPath();
+          g.arc(x, ((i + 0.5) * h) / 6, 4, 0, Math.PI * 2);
+          g.fill();
+        }
+      }
+    });
+    const floor = add(part(new T.BoxGeometry(10.6, 0.22, 4.4), toon('#FFFFFF', { map: planks }), { thick: true, shadow: false }), 0, -0.11, 0.7);
+    floor.receiveShadow = true;
+
+    // The lemon, and the mark that shows where it will land.
+    const R = SW.engine.WORLDS.market.lemon.r * U * 1.2;
+    const lemon = new T.Group();
+    const peel = part(new T.SphereGeometry(R, 22, 16), toon('#FFE23B'), { thick: true });
+    peel.scale.x = 1.25;
+    lemon.add(peel);
+    for (const s of [-1, 1]) {
+      const tip = part(new T.SphereGeometry(R * 0.3, 10, 8), toon('#F2CC1E'), still);
+      tip.position.x = s * R * 1.25;
+      lemon.add(tip);
+    }
+    const leaf = part(new T.SphereGeometry(R * 0.5, 10, 8), toon('#4E9A3B'), still);
+    leaf.scale.set(1, 0.25, 0.5);
+    leaf.position.set(R * 1.3, R * 0.45, 0);
+    leaf.rotation.z = 0.6;
+    lemon.add(leaf);
+    lemon.visible = false;
+    root.add(lemon);
+    const mark = new T.Group();
+    const flat = (geo, color, opacity) => {
+      const m = new T.Mesh(geo, new T.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false }));
+      m.rotation.x = -Math.PI / 2;
+      mark.add(m);
+      return m;
+    };
+    flat(new T.CircleGeometry(0.42, 32), '#FFE23B', 0.55);
+    flat(new T.RingGeometry(0.42, 0.5, 32), '#2B2118', 0.9);
+    const closing = flat(new T.RingGeometry(0.94, 1, 40), '#2B2118', 0.9);
+    mark.position.set(0, 0.012, 0.5);
+    mark.visible = false;
+    root.add(mark);
+
+    let clock = 0;
+    return {
+      root,
+      background: new T.Color('#9ED8F5'),
+      fog: null,
+      dust: '#E9C9A0',
+      update(dt, s) {
+        clock += dt;
+        const l = s.lemon;
+        mark.visible = !!l;
+        // Blinks in its last two seconds (steady when motion is reduced).
+        lemon.visible = !!l && l.warn <= 0 && (reduceMotion || l.stay > 2 || Math.floor(clock * 8) % 2 === 0);
+        if (l) {
+          mark.position.x = wx(l.x);
+          closing.visible = l.warn > 0;
+          closing.scale.setScalar(0.5 + Math.max(0, l.warn) * 0.8);
+          lemon.position.set(wx(l.x), (SW.engine.C.GROUND - l.y) * U, 0.5);
+          if (!reduceMotion) lemon.rotation.z = l.stay < SW.engine.WORLDS.market.lemon.stay ? 0.15 : clock * 7;
+        }
+        if (!reduceMotion) bulbs.forEach((b, i) => b.scale.setScalar(1 + Math.sin(clock * 3 + i) * 0.15));
+      },
+    };
+  }
+
+  SW.worlds3d = { fridge, kitchen, market };
 })((globalThis.SW = globalThis.SW || {}));

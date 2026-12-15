@@ -32,6 +32,10 @@
     PARRY_WINDOW: 0.13, // block this soon before the blow: no damage, attacker stunned
     PARRY_STUN: 0.5,
     PARRY_LOCK: 0.4, // after letting go of block, the next block cannot parry (no mashing)
+    // Attacking in the air: a kick, or a headbutt for whoever has no legs. Once per jump.
+    AIR_ACTIVE: 0.34,
+    AIR_RECOVERY: 0.12,
+    AIR_DMG: 1.15,
     DODGE_WINDOW: 0.2, // this soon after leaving the ground, a blow goes under you
     // Jumping towards a nearby opponent carries you over to the other side.
     LEAP_RANGE: 170, // how near, beyond touching
@@ -53,9 +57,13 @@
   // Worlds with a rule. Kept out of ARENAS, so the quest and the random pick never use them by accident.
   // grip: how fast feet take hold, per second. Low = slides.
   // pin: a rolling pin crosses the table, from each side in turn. Jump over it.
+  // lemon: a greengrocer throws in a lemon, at one spot after the other. Whoever gets to it first is healed.
   const WORLDS = Object.freeze({
     fridge: Object.freeze({ grip: 4 }),
     kitchen: Object.freeze({ pin: Object.freeze({ first: 6, every: 9, warn: 1.2, speed: 330, r: 20, dmg: 8 }) }),
+    market: Object.freeze({
+      lemon: Object.freeze({ first: 5, every: 8, warn: 1.2, speed: 420, r: 20, heal: 12, stay: 6, spots: Object.freeze([480, 250, 710]) }),
+    }),
   });
   const NO_MODS = Object.freeze({ dmg: 1, taken: 1, hp: 1, speed: 1, cd: 1 });
 
@@ -84,6 +92,7 @@
       def,
       side,
       x: C.START_X[side],
+      x0: C.START_X[side], // where this step started: what the opponent sees, whoever is updated first
       y: C.GROUND,
       vx: 0,
       vy: 0,
@@ -98,6 +107,8 @@
       hitstun: 0,
       chain: 0, // which punch of the chain (0, 1, 2)
       chainQueued: false,
+      air: false, // this attack started in the air
+      airDone: false, // already attacked in this jump
       hitLanded: false,
       combo: 0, // hits taken in a row without recovering
       blockTime: 0,
@@ -128,9 +139,14 @@
       pin: null, // the rolling pin on the table now
       pinIn: world && world.pin ? world.pin.first : 0,
       pinDir: 1, // the first one comes from the left
+      lemonRule: (world && world.lemon) || null,
+      lemon: null, // the lemon in play now
+      lemonIn: world && world.lemon ? world.lemon.first : 0,
+      lemonNext: 0,
       winsNeeded: opts.winsNeeded || C.WINS_NEEDED,
       maxRounds: opts.maxRounds || C.MAX_ROUNDS,
       projectiles: [],
+      strikes: [], // blows that may land in this step
       round: 1,
       scores: [0, 0],
       phase: 'intro',
@@ -156,6 +172,18 @@
     const front = f.x + f.facing * (b.w / 2 - 12);
     const tip = front + f.facing * reach;
     return { x1: Math.min(front, tip), x2: Math.max(front, tip), y1: f.y - b.h * 0.8, y2: f.y - b.h * 0.2 };
+  }
+
+  // What the current attack looks like: 'punch', 'kick' or 'headbutt'.
+  function blow(f) {
+    const last = f.chain === (f.def.punch.chain || C.CHAIN_MAX) - 1;
+    return !f.air && !last ? 'punch' : f.def.legs.length ? 'kick' : 'headbutt';
+  }
+
+  // In the air it reaches down to the feet, so it can hit someone standing.
+  function airbox(f) {
+    const b = strikebox(f, f.def.punch.reach);
+    return { ...b, y1: f.y - f.def.box.h * 0.7, y2: f.y + (f.def.legs.length ? 20 : 0) };
   }
 
   function overlaps(a, b) {
@@ -280,18 +308,19 @@
 
   function updateAttack(s, f, o, input, dt, mul) {
     const p = f.def.punch;
+    if (f.air) {
+      updateAirAttack(s, f, o, dt * mul);
+      return;
+    }
     const finisher = f.chain === (p.chain || C.CHAIN_MAX) - 1;
     f.actionTime += dt * mul;
     const t = f.actionTime;
     if (input.attackPressed && t >= p.startup * 0.5) f.chainQueued = true;
     if (!f.hitDone && t >= p.startup && t < p.startup + p.active) {
-      if (overlaps(strikebox(f, p.reach), hurtbox(o))) {
-        f.hitDone = true;
-        const hit = finisher
-          ? { dmg: p.dmg * C.FINISH_DMG, knock: C.FINISH_KNOCK, kind: 'finisher' }
-          : { dmg: p.dmg, knock: f.chain > 0 || f.chainQueued ? p.knock * C.CHAIN_KNOCK : p.knock, kind: 'punch' };
-        f.hitLanded = applyHit(s, f, o, hit, f.x) === 'hit';
-      }
+      const hit = finisher
+        ? { dmg: p.dmg * C.FINISH_DMG, knock: C.FINISH_KNOCK, kind: 'finisher' }
+        : { dmg: p.dmg, knock: f.chain > 0 || f.chainQueued ? p.knock * C.CHAIN_KNOCK : p.knock, kind: 'punch' };
+      s.strikes.push({ f, o, hit, box: () => strikebox(f, p.reach), then: (res) => (f.hitLanded = res === 'hit') });
     }
     // Chain: press again while a punch connects, and the next one skips the recovery.
     if (t >= p.startup + p.active && f.chainQueued && f.hitLanded && !finisher) {
@@ -299,6 +328,17 @@
       return;
     }
     if (t >= p.startup + p.active + p.recovery) endAction(f);
+  }
+
+  function updateAirAttack(s, f, o, dt) {
+    const p = f.def.punch;
+    const end = p.startup + C.AIR_ACTIVE;
+    f.actionTime += dt;
+    if (f.onGround) f.actionTime = Math.max(f.actionTime, end); // landing ends it
+    if (!f.hitDone && f.actionTime >= p.startup && f.actionTime < end) {
+      s.strikes.push({ f, o, hit: { dmg: p.dmg * C.AIR_DMG, knock: p.knock, kind: blow(f) }, box: () => airbox(f) });
+    }
+    if (f.actionTime >= end + C.AIR_RECOVERY) endAction(f);
   }
 
   function updateSpecial(s, f, o, dt, mul) {
@@ -325,24 +365,35 @@
       }
     } else if (sp.kind === 'flame') {
       if (!f.hitDone && t >= sp.startup && t < sp.startup + sp.active) {
-        if (overlaps(strikebox(f, sp.reach), hurtbox(o))) {
-          f.hitDone = true;
-          applyHit(s, f, o, { dmg: sp.dmg, knock: sp.knock, burn: sp.burn, kind: 'flame' }, f.x);
-        }
+        s.strikes.push({ f, o, hit: { dmg: sp.dmg, knock: sp.knock, burn: sp.burn, kind: 'flame' }, box: () => strikebox(f, sp.reach) });
       }
     } else if (sp.kind === 'roll') {
       if (t >= sp.startup && t < sp.startup + sp.active) {
         f.vx = f.facing * sp.speed * mul * f.mods.speed;
-        if (!f.hitDone && overlaps(hurtbox(f), hurtbox(o))) {
-          f.hitDone = true;
-          const res = applyHit(s, f, o, { dmg: sp.dmg, knock: sp.knock, kind: 'roll' }, f.x);
-          if (res !== 'none' && res !== 'dodge') f.vx = -f.facing * 120; // bounce off
+        if (!f.hitDone) {
+          const then = (res) => {
+            // Bounce off, unless a blow at the same moment already threw us back.
+            if (res !== 'none' && res !== 'dodge' && f.action === 'special') f.vx = -f.facing * 120;
+          };
+          s.strikes.push({ f, o, hit: { dmg: sp.dmg, knock: sp.knock, kind: 'roll' }, box: () => hurtbox(f), then });
         }
       } else if (t >= sp.startup + sp.active) {
         brake(s, f, 10, dt);
       }
     }
     if (t >= sp.total) endAction(f);
+  }
+
+  // Blows land only after both fighters have moved, and all that reach count, even if one
+  // of them knocks out the other attacker. Otherwise whoever is updated first wins every tie.
+  function landStrikes(s) {
+    const landing = s.strikes.filter((k) => !k.f.ko && overlaps(k.box(), hurtbox(k.o)));
+    s.strikes = [];
+    for (const { f, o, hit, then } of landing) {
+      f.hitDone = true;
+      const res = applyHit(s, f, o, hit, f.x);
+      if (then) then(res);
+    }
   }
 
   // Friction: a slippery floor caps it.
@@ -358,6 +409,8 @@
     f.hitLanded = false;
     f.chainQueued = false;
     f.chain = chain || 0;
+    f.air = !f.onGround;
+    if (f.air) f.airDone = true;
     if (f.onGround) {
       if (!s.grip) f.vx = f.chain > 0 ? f.facing * 90 : 0; // follow the opponent in
       else if (f.chain > 0) f.vx = f.facing * Math.max(90, f.vx * f.facing);
@@ -406,7 +459,7 @@
       updateSpecial(s, f, o, dt, mul);
     } else {
       // Before anything else: after someone jumped over, the first punch must go the right way.
-      if ((f.onGround || f.leap) && !o.ko) f.facing = o.x >= f.x ? 1 : -1;
+      if ((f.onGround || f.leap) && !o.ko && o.x0 !== f.x) f.facing = o.x0 > f.x ? 1 : -1;
       if (input.down && f.onGround) {
         if (f.action !== 'block') f.blockTime = f.parryLock > 0 ? C.PARRY_WINDOW + 1 : 0;
         else f.blockTime += dt;
@@ -420,10 +473,10 @@
         else f.vx = s.grip ? f.vx + (want - f.vx) * Math.min(1, s.grip * dt) : want;
         if (input.jumpPressed && f.onGround) {
           f.vy = -d.jump; // slowed or not, a jump must clear the opponent
-          const away = Math.abs(o.x - f.x);
+          const away = Math.abs(o.x0 - f.x);
           if (!o.ko && away < touching(f, o) + C.LEAP_RANGE) {
             // An arc whose top is right above the opponent, whoever they are.
-            f.leap = o.x >= f.x ? 1 : -1;
+            f.leap = o.x0 > f.x ? 1 : o.x0 < f.x ? -1 : f.facing;
             f.vy = -Math.max(d.jump, Math.sqrt(2 * C.GRAVITY * (o.def.box.h + C.LEAP_CLEAR)));
             f.leapSpeed = Math.max(C.LEAP_SPEED, (away * C.GRAVITY) / -f.vy);
           }
@@ -432,7 +485,7 @@
           s.events.push({ type: 'jump', owner: f.side });
         }
         f.action = !f.onGround ? 'jump' : dir !== 0 ? 'walk' : 'idle';
-        if (input.attackPressed) startAttack(s, f);
+        if (input.attackPressed && (f.onGround || !f.airDone)) startAttack(s, f);
         else if (input.specialPressed && f.specialCd <= 0) startSpecial(s, f);
       }
     }
@@ -460,6 +513,7 @@
       f.onGround = true;
       f.leap = 0;
       f.dodge = 0;
+      f.airDone = false;
       if (f.action === 'jump') f.action = 'idle';
     } else {
       f.onGround = false;
@@ -559,6 +613,45 @@
     if (pin.x < -r.r * 3 || pin.x > C.W + r.r * 3) s.pin = null;
   }
 
+  function updateLemon(s, dt) {
+    const r = s.lemonRule;
+    if (!r || s.phase !== 'fight') return;
+    if (!s.lemon) {
+      s.lemonIn -= dt;
+      if (s.lemonIn > 0) return;
+      const spot = r.spots[s.lemonNext++ % r.spots.length];
+      // Every other round is mirrored, so neither side gets the near one first each time.
+      const x = s.round % 2 ? spot : C.W - spot;
+      s.lemonIn = r.every;
+      s.lemon = { x, y: -r.r, warn: r.warn, stay: r.stay };
+      s.events.push({ type: 'lemonWarn', x });
+      return;
+    }
+    const l = s.lemon;
+    if (l.warn > 0) {
+      l.warn -= dt; // only its mark on the ground, so both can run there
+      return;
+    }
+    const floor = C.GROUND - r.r;
+    if (l.y < floor) {
+      l.y = Math.min(floor, l.y + r.speed * dt);
+      if (l.y === floor) s.events.push({ type: 'lemonLand', x: l.x, y: l.y });
+    } else l.stay -= dt;
+    // Getting hit into it does not count. Both at once: the one who needs it more, then the nearer one.
+    const ball = { x: l.x, y: l.y, r: r.r };
+    const takers = s.fighters.filter((f) => !f.ko && f.hitstun <= 0 && circleHitsBox(ball, hurtbox(f)));
+    if (takers.length) {
+      const [a, b] = takers;
+      const need = b ? b.hp / b.maxHp - a.hp / a.maxHp || Math.abs(b.x - l.x) - Math.abs(a.x - l.x) || (s.round % 2) - 0.5 : 1;
+      const f = need < 0 ? b : a;
+      const heal = Math.min(r.heal, f.maxHp - f.hp);
+      f.hp += heal;
+      f.specialCd = 0;
+      s.events.push({ type: 'lemonTake', target: f.side, heal, x: l.x, y: l.y });
+      s.lemon = null;
+    } else if (l.stay <= 0) s.lemon = null;
+  }
+
   function endRound(s, winner, reason) {
     s.phase = 'roundEnd';
     s.phaseTime = C.ROUND_END_TIME;
@@ -578,6 +671,9 @@
     s.projectiles = [];
     s.pin = null;
     if (s.pinRule) s.pinIn = s.pinRule.first;
+    s.lemon = null;
+    s.lemonNext = 0;
+    if (s.lemonRule) s.lemonIn = s.lemonRule.first;
     s.phase = 'intro';
     s.phaseTime = C.INTRO_TIME;
     s.roundTime = C.ROUND_TIME;
@@ -589,6 +685,7 @@
   // inputs: [p1Input, p2Input]. Returns this step's events.
   function step(s, inputs, dt) {
     s.events = [];
+    for (const f of s.fighters) f.x0 = f.x;
     if (s.phase === 'matchEnd') {
       for (const f of s.fighters) updateFighter(s, f, s.fighters[1 - f.side], NO_INPUT, dt);
       return s.events;
@@ -610,9 +707,11 @@
     const [a, b] = s.fighters;
     updateFighter(s, a, b, inputs[0] || NO_INPUT, dt);
     updateFighter(s, b, a, inputs[1] || NO_INPUT, dt);
+    landStrikes(s);
     separate(a, b);
     updateProjectiles(s, dt);
     updatePin(s, dt);
+    updateLemon(s, dt);
 
     if (s.phase === 'fight') {
       s.roundTime = Math.max(0, s.roundTime - dt);
@@ -639,5 +738,5 @@
     return s.events;
   }
 
-  SW.engine = { C, ARENAS, WORLDS, NO_INPUT, NO_MODS, createMatch, step, hurtbox, strikebox, overlaps, lookup };
+  SW.engine = { C, ARENAS, WORLDS, NO_INPUT, NO_MODS, createMatch, step, hurtbox, strikebox, airbox, blow, overlaps, lookup };
 })((globalThis.SW = globalThis.SW || {}));

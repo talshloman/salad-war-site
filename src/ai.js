@@ -6,10 +6,11 @@
   const LEVELS = {
     // block: guarding against shots. parry: blocking a punch at the last moment,
     // which the engine turns into a perfect block. dodge: jumping over one instead, to the
-    // other side. pin: clearing the rolling pin. combo: pressing again when a punch lands.
-    easy: { reaction: 0.5, aggression: 0.35, block: 0.15, parry: 0.04, combo: 0.15, special: 0.25, jump: 0.04, dodge: 0.03, pin: 0.5 },
-    normal: { reaction: 0.3, aggression: 0.55, block: 0.4, parry: 0.14, combo: 0.5, special: 0.5, jump: 0.07, dodge: 0.08, pin: 0.75 },
-    hard: { reaction: 0.16, aggression: 0.75, block: 0.7, parry: 0.3, combo: 0.85, special: 0.75, jump: 0.08, dodge: 0.15, pin: 0.92 },
+    // other side. pin: clearing the rolling pin. lemon: going for it.
+    // air: kicking on the way down from a jump. combo: pressing again when a punch lands.
+    easy: { reaction: 0.5, aggression: 0.35, block: 0.15, parry: 0.04, combo: 0.15, special: 0.25, jump: 0.04, dodge: 0.03, pin: 0.5, lemon: 0.35, air: 0.25 },
+    normal: { reaction: 0.3, aggression: 0.55, block: 0.4, parry: 0.14, combo: 0.5, special: 0.5, jump: 0.07, dodge: 0.08, pin: 0.75, lemon: 0.6, air: 0.5 },
+    hard: { reaction: 0.16, aggression: 0.75, block: 0.7, parry: 0.3, combo: 0.85, special: 0.75, jump: 0.08, dodge: 0.15, pin: 0.92, lemon: 0.85, air: 0.8 },
   };
 
   function rng(seed) {
@@ -29,6 +30,7 @@
     let timer = 0;
     let held = { left: false, right: false, down: false };
     let pinRolled = null; // the rolling pin we already decided about
+    let airRolled = false; // already decided whether to kick in this jump
     let chainRolled = -1; // the chain link we already decided about
 
     function threatened(s, me, opp) {
@@ -67,6 +69,17 @@
         return out;
       }
 
+      if (s.lemon && rand() < L.lemon) {
+        const there = s.lemon.x - me.x;
+        const side = there >= 0 ? 'right' : 'left';
+        if (Math.abs(there) > 30) {
+          out[side] = true;
+          // The opponent is in the way: over them.
+          if (side === toward && dist < contact && Math.abs(there) > dist) out.jumpPressed = true;
+          return out;
+        }
+      }
+
       if (ready && rand() < L.special) {
         const ranged = sp.kind === 'juice' || sp.kind === 'tears';
         if ((ranged && dist > 200) || (sp.kind === 'roll' && dist > 140 && dist < 520) || (sp.kind === 'flame' && dist < contact + 40)) {
@@ -99,6 +112,11 @@
         else if (me.hitLanded && !me.chainQueued && chainRolled !== me.chain) {
           chainRolled = me.chain;
           if (rand() < L.combo) return { left: false, right: false, down: false, jumpPressed: false, attackPressed: true, specialPressed: false };
+        }
+        if (me.onGround) airRolled = false;
+        else if (!airRolled && me.action === 'jump' && me.vy > 0 && !opp.ko && Math.abs(opp.x - me.x) < (me.def.box.w + opp.def.box.w) / 2 + me.def.punch.reach * 0.7) {
+          airRolled = true;
+          if (rand() < L.air) return { left: held.left, right: held.right, down: false, jumpPressed: false, attackPressed: true, specialPressed: false };
         }
         const pin = s.pin;
         const free = me.onGround && ['idle', 'walk', 'block'].includes(me.action);

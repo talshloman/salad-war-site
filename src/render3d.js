@@ -701,6 +701,11 @@
           burst(e.x, e.y, '#FFFFFF', 16, 280, 5, 0);
           const v = views[e.target];
           if (v) v.squashV -= 6;
+        } else if (e.type === 'lemonTake') {
+          burst(e.x, e.y, '#FFE23B', 26, 340, 7);
+          burst(e.x, e.y, '#FFFFFF', 10, 240, 5, 0);
+        } else if (e.type === 'lemonLand') {
+          burst(e.x, e.y, world.dust, 10, 180, 5);
         } else if (e.type === 'parry') {
           burst(e.x, e.y, '#7FDBFF', 22, 360, 6, 0);
           burst(e.x, e.y, '#FFFFFF', 12, 240, 5, 0);

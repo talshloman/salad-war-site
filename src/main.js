@@ -532,7 +532,7 @@
           showResult(e.winner);
           break;
         case 'hit': {
-          SW.audio.play(e.kind === 'finisher' ? 'finisher' : 'hit');
+          SW.audio.play(e.kind === 'finisher' ? 'finisher' : e.kind === 'kick' || e.kind === 'headbutt' ? 'kick' : 'hit');
           const by = 1 - e.target;
           if (e.counter) {
             SW.audio.play('counter');
@@ -558,6 +558,19 @@
         case 'pinRoll':
           SW.audio.play('roll');
           break;
+        case 'lemonWarn': {
+          const third = e.x < SW.engine.C.W * 0.4 ? 'left' : e.x > SW.engine.C.W * 0.6 ? 'right' : 'middle';
+          SW.audio.play('lemon');
+          announce(t('say.lemon.' + third));
+          break;
+        }
+        case 'lemonTake': {
+          const n = Math.round(e.heal);
+          SW.audio.play('heal');
+          renderer.callout(e.target, n > 0 ? t('callout.lemon', { n }) : t('callout.lemonFull'), '#FFF07A');
+          announce(t('say.lemon.took', { who: labels()[e.target] }));
+          break;
+        }
         case 'parry':
           SW.audio.play('parry');
           renderer.callout(e.target, t('callout.parry'), '#7FDBFF');
@@ -689,6 +702,7 @@
       <li>${t('help.tip.combo')}</li>
       <li>${t('help.tip.parry')}</li>
       <li>${t('help.tip.dodge')}</li>
+      <li>${t('help.tip.kick')}</li>
       <li>${t('help.tip.counter')}</li>
       <li>${t('help.tip.armor')}</li>
       <li>${t('help.tip.special')}</li>
