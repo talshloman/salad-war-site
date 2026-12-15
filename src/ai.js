@@ -4,9 +4,11 @@
   'use strict';
 
   const LEVELS = {
-    easy: { reaction: 0.5, aggression: 0.35, block: 0.15, special: 0.25, jump: 0.04 },
-    normal: { reaction: 0.3, aggression: 0.55, block: 0.4, special: 0.5, jump: 0.07 },
-    hard: { reaction: 0.16, aggression: 0.75, block: 0.7, special: 0.75, jump: 0.08 },
+    // block: guarding against shots. parry: blocking a punch at the last moment,
+    // which the engine turns into a perfect block. combo: pressing again when a punch lands.
+    easy: { reaction: 0.5, aggression: 0.35, block: 0.15, parry: 0.04, combo: 0.15, special: 0.25, jump: 0.04 },
+    normal: { reaction: 0.3, aggression: 0.55, block: 0.4, parry: 0.14, combo: 0.5, special: 0.5, jump: 0.07 },
+    hard: { reaction: 0.16, aggression: 0.75, block: 0.7, parry: 0.3, combo: 0.85, special: 0.75, jump: 0.08 },
   };
 
   function rng(seed) {
@@ -25,6 +27,7 @@
     const rand = rng(seed === undefined ? Date.now() : seed);
     let timer = 0;
     let held = { left: false, right: false, down: false };
+    let chainRolled = -1; // the chain link we already decided about
 
     function threatened(s, me, opp) {
       for (const p of s.projectiles) {
@@ -49,7 +52,8 @@
       const contact = (me.def.box.w + opp.def.box.w) / 2 + me.def.punch.reach * 0.7;
 
       const threat = threatened(s, me, opp);
-      if (threat && rand() < L.block) {
+      // A reactive block against a punch starts just before it lands: a perfect block.
+      if (threat && rand() < (threat === 'melee' ? L.parry : L.block)) {
         if (threat === 'shot' && rand() < 0.4) out.jumpPressed = true;
         else out.down = true;
         return out;
@@ -82,6 +86,12 @@
         const me = s.fighters[side];
         const opp = s.fighters[1 - side];
         timer -= dt;
+        // Combos need a quick second press, faster than the normal reaction time.
+        if (me.action !== 'attack') chainRolled = -1;
+        else if (me.hitLanded && !me.chainQueued && chainRolled !== me.chain) {
+          chainRolled = me.chain;
+          if (rand() < L.combo) return { left: false, right: false, down: false, jumpPressed: false, attackPressed: true, specialPressed: false };
+        }
         if (timer > 0) return { left: held.left, right: held.right, down: held.down, jumpPressed: false, attackPressed: false, specialPressed: false };
         timer = L.reaction * (0.7 + rand() * 0.6);
         const out = decide(s, me, opp);

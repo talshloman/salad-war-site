@@ -13,7 +13,89 @@
     return Math.max(0, Math.min(1, t));
   }
 
-  function create(canvas) {
+  // Limb and body offsets for an action, in SVG units. Shared by the 2D and 3D renderers.
+  function pose(f) {
+    const d = f.def;
+    const t = f.anim;
+    const front = d.arms[1];
+    const back = d.arms[0];
+    const P = {
+      bodyDy: 0,
+      legs: d.legs.map(() => [0, 0]),
+      hands: [back.hand.slice(), front.hand.slice()],
+      rot: 0,
+    };
+    const still = reduceMotion ? 0 : 1;
+
+    switch (f.action) {
+      case 'idle': {
+        P.bodyDy = Math.sin(t * 4) * 2 * still;
+        P.hands[0][1] += Math.sin(t * 4) * 2 * still;
+        P.hands[1][1] += Math.sin(t * 4 + 1) * 2 * still;
+        break;
+      }
+      case 'walk': {
+        const w = Math.sin(t * 14);
+        P.legs = d.legs.map((_, i) => [w * (i ? -8 : 8), -Math.max(0, i ? -w : w) * 7]);
+        P.bodyDy = -Math.abs(w) * 3;
+        P.hands[0][1] += w * 6;
+        P.hands[1][1] -= w * 6;
+        break;
+      }
+      case 'jump': {
+        P.legs = d.legs.map(() => [0, -10]);
+        P.hands[0][1] -= 22;
+        P.hands[1][1] -= 22;
+        break;
+      }
+      case 'block': {
+        P.hands[0] = [92, d.bodyCy - 22];
+        P.hands[1] = [118, d.bodyCy - 28];
+        P.bodyDy = 4;
+        break;
+      }
+      case 'attack': {
+        const p = d.punch;
+        const at = f.actionTime;
+        const sh = front.sh;
+        const out = [sh[0] + 62 + p.reach * 0.4, sh[1] - 8];
+        const back2 = [front.hand[0] - 14, front.hand[1] + 6];
+        let k;
+        if (at < p.startup) P.hands[1] = [lerp(front.hand[0], back2[0], at / p.startup), lerp(front.hand[1], back2[1], at / p.startup)];
+        else if (at < p.startup + p.active) P.hands[1] = out;
+        else {
+          k = clamp01((at - p.startup - p.active) / p.recovery);
+          P.hands[1] = [lerp(out[0], front.hand[0], k), lerp(out[1], front.hand[1], k)];
+        }
+        break;
+      }
+      case 'special': {
+        const sp = d.special;
+        if (sp.kind === 'roll') {
+          const k = clamp01((f.actionTime - sp.startup) / sp.active);
+          P.rot = f.actionTime < sp.startup ? -0.15 : k * Math.PI * 4;
+          P.hands[0] = [70, d.bodyCy + 10];
+          P.hands[1] = [130, d.bodyCy + 10];
+        } else {
+          P.hands[1] = [front.sh[0] + 58, front.sh[1] - 26];
+          P.hands[0] = [back.hand[0] + 10, back.hand[1] - 24];
+        }
+        break;
+      }
+      case 'hurt': {
+        P.hands[0] = [back.hand[0] - 6, back.hand[1] - 30];
+        P.hands[1] = [front.hand[0] + 6, front.hand[1] - 30];
+        P.bodyDy = 2;
+        break;
+      }
+      default:
+        break;
+    }
+    return P;
+  }
+
+  function create(canvas, opts) {
+    const hudOnly = !!(opts && opts.hud); // 3D renderer draws the world; this canvas only the HUD
     const C = SW.engine.C;
     const ctx = canvas.getContext('2d');
     const bodies = {};
@@ -65,8 +147,12 @@
     function onEvents(events, s) {
       for (const e of events) {
         if (e.type === 'hit') {
-          burst(e.x, e.y, e.color, e.kind === 'roll' ? 18 : 12, 320, 7);
-          kick(e.kind === 'roll' ? 9 : 5, 0.15);
+          const big = e.kind === 'roll' || e.kind === 'finisher';
+          burst(e.x, e.y, e.color, big ? 20 : 12, big ? 380 : 320, 7);
+          kick(big ? 10 : e.counter ? 7 : 5, big ? 0.2 : 0.15);
+        } else if (e.type === 'parry') {
+          burst(e.x, e.y, '#7FDBFF', 16, 340, 6, 0);
+          burst(e.x, e.y, '#FFFFFF', 10, 220, 5, 0);
         } else if (e.type === 'block') {
           burst(e.x, e.y, '#FFFFFF', 8, 260, 5, 300);
         } else if (e.type === 'ko') {
@@ -80,6 +166,42 @@
           shownHp[0] = s.fighters[0].maxHp;
           shownHp[1] = s.fighters[1].maxHp;
         }
+      }
+    }
+
+    // Short shouts under a fighter's health bar: "3 hits!", "Perfect block!".
+    // One per side; a new one replaces the old.
+    const callouts = [null, null];
+    function callout(side, text, color) {
+      callouts[side] = { text, color: color || '#FFE066', t: 0, dur: 1.1 };
+    }
+    function drawCallouts(dt) {
+      for (let i = 0; i < 2; i++) {
+        const c = callouts[i];
+        if (!c) continue;
+        c.t += dt;
+        if (c.t > c.dur) {
+          callouts[i] = null;
+          continue;
+        }
+        const k = Math.min(clamp01(c.t / 0.1), clamp01((c.dur - c.t) / 0.25));
+        const pop = reduceMotion ? 1 : 1 + 0.35 * (1 - clamp01(c.t / 0.15));
+        ctx.save();
+        ctx.globalAlpha = k;
+        ctx.translate(i === 0 ? 150 : C.W - 150, 178);
+        ctx.scale(pop, pop);
+        ctx.rotate(i === 0 ? -0.05 : 0.05);
+        ctx.font = '800 34px Rubik, "Segoe UI", Arial, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.direction = SW.i18n.dir();
+        ctx.lineJoin = 'round';
+        ctx.lineWidth = 9;
+        ctx.strokeStyle = INK;
+        ctx.strokeText(c.text, 0, 0);
+        ctx.fillStyle = c.color;
+        ctx.fillText(c.text, 0, 0);
+        ctx.restore();
       }
     }
 
@@ -427,86 +549,6 @@
     }
 
     // ---------- fighters ----------
-    function pose(f) {
-      const d = f.def;
-      const t = f.anim;
-      const front = d.arms[1];
-      const back = d.arms[0];
-      const P = {
-        bodyDy: 0,
-        legs: d.legs.map(() => [0, 0]),
-        hands: [back.hand.slice(), front.hand.slice()],
-        rot: 0,
-      };
-      const still = reduceMotion ? 0 : 1;
-
-      switch (f.action) {
-        case 'idle': {
-          P.bodyDy = Math.sin(t * 4) * 2 * still;
-          P.hands[0][1] += Math.sin(t * 4) * 2 * still;
-          P.hands[1][1] += Math.sin(t * 4 + 1) * 2 * still;
-          break;
-        }
-        case 'walk': {
-          const w = Math.sin(t * 14);
-          P.legs = d.legs.map((_, i) => [w * (i ? -8 : 8), -Math.max(0, i ? -w : w) * 7]);
-          P.bodyDy = -Math.abs(w) * 3;
-          P.hands[0][1] += w * 6;
-          P.hands[1][1] -= w * 6;
-          break;
-        }
-        case 'jump': {
-          P.legs = d.legs.map(() => [0, -10]);
-          P.hands[0][1] -= 22;
-          P.hands[1][1] -= 22;
-          break;
-        }
-        case 'block': {
-          P.hands[0] = [92, d.bodyCy - 22];
-          P.hands[1] = [118, d.bodyCy - 28];
-          P.bodyDy = 4;
-          break;
-        }
-        case 'attack': {
-          const p = d.punch;
-          const at = f.actionTime;
-          const sh = front.sh;
-          const out = [sh[0] + 62 + p.reach * 0.4, sh[1] - 8];
-          const back2 = [front.hand[0] - 14, front.hand[1] + 6];
-          let k;
-          if (at < p.startup) P.hands[1] = [lerp(front.hand[0], back2[0], at / p.startup), lerp(front.hand[1], back2[1], at / p.startup)];
-          else if (at < p.startup + p.active) P.hands[1] = out;
-          else {
-            k = clamp01((at - p.startup - p.active) / p.recovery);
-            P.hands[1] = [lerp(out[0], front.hand[0], k), lerp(out[1], front.hand[1], k)];
-          }
-          break;
-        }
-        case 'special': {
-          const sp = d.special;
-          if (sp.kind === 'roll') {
-            const k = clamp01((f.actionTime - sp.startup) / sp.active);
-            P.rot = f.actionTime < sp.startup ? -0.15 : k * Math.PI * 4;
-            P.hands[0] = [70, d.bodyCy + 10];
-            P.hands[1] = [130, d.bodyCy + 10];
-          } else {
-            P.hands[1] = [front.sh[0] + 58, front.sh[1] - 26];
-            P.hands[0] = [back.hand[0] + 10, back.hand[1] - 24];
-          }
-          break;
-        }
-        case 'hurt': {
-          P.hands[0] = [back.hand[0] - 6, back.hand[1] - 30];
-          P.hands[1] = [front.hand[0] + 6, front.hand[1] - 30];
-          P.bodyDy = 2;
-          break;
-        }
-        default:
-          break;
-      }
-      return P;
-    }
-
     function drawLimbs(d, P, which) {
       ctx.lineCap = 'round';
       ctx.strokeStyle = INK;
@@ -845,6 +887,14 @@
 
     function draw(s, labels, dt) {
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      if (hudOnly) {
+        particles = []; // the 3D renderer draws the effects
+        ctx.clearRect(0, 0, C.W, C.H);
+        drawHud(s, labels, dt);
+        drawCallouts(dt);
+        drawBanner(dt);
+        return;
+      }
       if (shake > 0) {
         shake -= dt;
         const a = shakeAmp * clamp01(shake / 0.15);
@@ -863,11 +913,22 @@
       drawParticles(dt);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       drawHud(s, labels, dt);
+      drawCallouts(dt);
       drawBanner(dt);
     }
 
-    return { draw, onEvents, showBanner, resize, reset: () => (particles = []) };
+    return {
+      draw,
+      onEvents,
+      showBanner,
+      callout,
+      resize,
+      reset: () => {
+        particles = [];
+        callouts[0] = callouts[1] = null;
+      },
+    };
   }
 
-  SW.render = { create };
+  SW.render = { create, pose };
 })((globalThis.SW = globalThis.SW || {}));

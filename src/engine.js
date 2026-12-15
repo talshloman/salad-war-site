@@ -21,6 +21,18 @@
     BURN_DPS: 4,
     BURN_TICK: 0.5,
     START_X: [260, 700],
+    // Combat depth.
+    CHAIN_MAX: 3, // punch, punch, finisher (a fighter's punch.chain can change it)
+    CHAIN_KNOCK: 0.45, // the first two links push less, so the next one reaches
+    FINISH_DMG: 1.5,
+    FINISH_KNOCK: 440,
+    COMBO_SCALE: 0.75, // each extra hit in a combo does a bit less
+    COMBO_MIN: 0.4,
+    COUNTER_DMG: 1.25, // hitting someone in the middle of starting an attack
+    PARRY_WINDOW: 0.13, // block this soon before the blow: no damage, attacker stunned
+    PARRY_STUN: 0.5,
+    PARRY_LOCK: 0.4, // after letting go of block, the next block cannot parry (no mashing)
+    PARRY_CD_BONUS: 1.5, // seconds off the special cooldown
   });
 
   const NO_INPUT = Object.freeze({
@@ -72,6 +84,13 @@
       specialFired: false,
       specialCd: 0,
       hitstun: 0,
+      chain: 0, // which punch of the chain (0, 1, 2)
+      chainQueued: false,
+      hitLanded: false,
+      combo: 0, // hits taken in a row without recovering
+      blockTime: 0,
+      parryLock: 0,
+      stats: { maxCombo: 0, parries: 0, counters: 0 },
       flash: 0,
       burn: 0,
       burnTick: 0,
@@ -156,6 +175,23 @@
     const hx = target.x - dir * (target.def.box.w / 2);
     const hy = target.y - target.def.box.h * 0.55;
 
+    if (target.action === 'block' && facesSource && target.blockTime <= C.PARRY_WINDOW) {
+      // Perfect block: nothing gets through, and a melee attacker is left wide open.
+      target.vx = dir * 60;
+      target.specialCd = Math.max(0, target.specialCd - C.PARRY_CD_BONUS);
+      target.stats.parries++;
+      if (!hit.ranged && !attacker.ko) {
+        attacker.hitstun = C.PARRY_STUN;
+        attacker.action = 'hurt';
+        attacker.actionTime = 0;
+        attacker.chain = 0;
+        attacker.vx = -dir * 140;
+      }
+      s.hitstop = C.HITSTOP * 1.5;
+      s.events.push({ type: 'parry', target: target.side, x: hx, y: hy });
+      return 'parry';
+    }
+
     if (target.action === 'block' && facesSource) {
       target.hp = Math.max(0, target.hp - dmg * C.BLOCK_FACTOR);
       target.vx = dir * 160;
@@ -164,7 +200,15 @@
       return 'block';
     }
 
-    target.hp = Math.max(0, target.hp - dmg);
+    // Combo: hits that land before the target recovers. Each one does a bit less.
+    target.combo = target.hitstun > 0 ? target.combo + 1 : 1;
+    const scale = Math.max(C.COMBO_MIN, Math.pow(C.COMBO_SCALE, target.combo - 1));
+    const counter = (target.action === 'attack' || target.action === 'special') && target.actionTime < startupOf(target);
+    const total = dmg * scale * (counter ? C.COUNTER_DMG : 1);
+    attacker.stats.maxCombo = Math.max(attacker.stats.maxCombo, target.combo);
+    if (counter) attacker.stats.counters++;
+    target.hp = Math.max(0, target.hp - total);
+    target.chain = 0;
     target.hitstun = C.HITSTUN;
     target.action = 'hurt';
     target.actionTime = 0;
@@ -180,9 +224,14 @@
     }
     if (hit.slow) target.slow = hit.slow;
     s.hitstop = C.HITSTOP;
-    s.events.push({ type: 'hit', target: target.side, dmg, x: hx, y: hy, color: attacker.def.color, kind: hit.kind });
+    s.events.push({ type: 'hit', target: target.side, dmg: total, x: hx, y: hy, color: attacker.def.color, kind: hit.kind, combo: target.combo, counter });
     if (target.hp <= 0) knockOut(s, target, dir);
     return 'hit';
+  }
+
+  // How long an action takes before it can hurt: hitting inside it is a counter hit.
+  function startupOf(f) {
+    return f.action === 'special' ? f.def.special.startup : f.def.punch.startup;
   }
 
   function endAction(f) {
@@ -190,15 +239,25 @@
     f.actionTime = 0;
   }
 
-  function updateAttack(s, f, o, dt, mul) {
+  function updateAttack(s, f, o, input, dt, mul) {
     const p = f.def.punch;
+    const finisher = f.chain === (p.chain || C.CHAIN_MAX) - 1;
     f.actionTime += dt * mul;
     const t = f.actionTime;
+    if (input.attackPressed && t >= p.startup * 0.5) f.chainQueued = true;
     if (!f.hitDone && t >= p.startup && t < p.startup + p.active) {
       if (overlaps(strikebox(f, p.reach), hurtbox(o))) {
         f.hitDone = true;
-        applyHit(s, f, o, { dmg: p.dmg, knock: p.knock, kind: 'punch' }, f.x);
+        const hit = finisher
+          ? { dmg: p.dmg * C.FINISH_DMG, knock: C.FINISH_KNOCK, kind: 'finisher' }
+          : { dmg: p.dmg, knock: f.chain > 0 || f.chainQueued ? p.knock * C.CHAIN_KNOCK : p.knock, kind: 'punch' };
+        f.hitLanded = applyHit(s, f, o, hit, f.x) === 'hit';
       }
+    }
+    // Chain: press again while a punch connects, and the next one skips the recovery.
+    if (t >= p.startup + p.active && f.chainQueued && f.hitLanded && !finisher) {
+      startAttack(s, f, f.chain + 1);
+      return;
     }
     if (t >= p.startup + p.active + p.recovery) endAction(f);
   }
@@ -221,7 +280,7 @@
           vy: 0,
           r: sp.r,
           life: 2.2,
-          hit: { dmg: sp.dmg, knock: sp.knock, slow: sp.slow, kind: sp.kind },
+          hit: { dmg: sp.dmg, knock: sp.knock, slow: sp.slow, kind: sp.kind, ranged: true },
         });
         s.events.push({ type: 'shoot', owner: f.side, kind: sp.kind });
       }
@@ -247,15 +306,19 @@
     if (t >= sp.total) endAction(f);
   }
 
-  function startAttack(s, f) {
+  function startAttack(s, f, chain) {
     f.action = 'attack';
     f.actionTime = 0;
     f.hitDone = false;
-    if (f.onGround) f.vx = 0;
-    s.events.push({ type: 'swing', owner: f.side });
+    f.hitLanded = false;
+    f.chainQueued = false;
+    f.chain = chain || 0;
+    if (f.onGround) f.vx = f.chain > 0 ? f.facing * 90 : 0; // follow the opponent in
+    s.events.push({ type: 'swing', owner: f.side, chain: f.chain });
   }
 
   function startSpecial(s, f) {
+    f.chain = 0;
     f.action = 'special';
     f.actionTime = 0;
     f.hitDone = false;
@@ -271,6 +334,7 @@
     if (f.flash > 0) f.flash = Math.max(0, f.flash - dt);
     if (f.specialCd > 0) f.specialCd = Math.max(0, f.specialCd - dt);
     if (f.slow > 0) f.slow = Math.max(0, f.slow - dt);
+    if (f.parryLock > 0) f.parryLock = Math.max(0, f.parryLock - dt);
     const mul = f.slow > 0 ? C.SLOW_FACTOR : 1;
     if (s.phase !== 'fight') input = NO_INPUT;
 
@@ -282,17 +346,21 @@
       f.vx -= f.vx * Math.min(1, 6 * dt);
       if (f.hitstun <= 0) {
         f.hitstun = 0;
+        f.combo = 0;
         endAction(f);
       }
     } else if (f.action === 'attack') {
-      updateAttack(s, f, o, dt, mul);
+      updateAttack(s, f, o, input, dt, mul);
     } else if (f.action === 'special') {
       updateSpecial(s, f, o, dt, mul);
     } else {
       if (input.down && f.onGround) {
+        if (f.action !== 'block') f.blockTime = f.parryLock > 0 ? C.PARRY_WINDOW + 1 : 0;
+        else f.blockTime += dt;
         f.action = 'block';
         f.vx -= f.vx * Math.min(1, 10 * dt);
       } else {
+        if (f.action === 'block') f.parryLock = C.PARRY_LOCK;
         const dir = (input.right ? 1 : 0) - (input.left ? 1 : 0);
         f.vx = dir * d.speed * mul * f.mods.speed;
         if (input.jumpPressed && f.onGround) {

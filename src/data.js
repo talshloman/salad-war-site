@@ -42,7 +42,7 @@
       speed: 310,
       jump: 740,
       box: { w: 76, h: 150 },
-      punch: { dmg: 6, startup: 0.06, active: 0.09, recovery: 0.13, reach: 56, knock: 200 },
+      punch: { dmg: 6, startup: 0.06, active: 0.09, recovery: 0.13, reach: 56, knock: 200, chain: 4 }, // fast hands: a longer chain
       special: { kind: 'flame', cd: 3.5, startup: 0.1, active: 0.3, total: 0.55, dmg: 5, reach: 100, knock: 160, burn: 3 },
       stats: { hp: 1, speed: 5, power: 3 },
       baseY: 210,

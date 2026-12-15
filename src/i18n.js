@@ -21,6 +21,8 @@
     'levelName.hard': 'קשה',
     'sound.on': 'צליל: פועל',
     'sound.off': 'צליל: כבוי',
+    'gfx.2d': 'גרפיקה: רגילה',
+    'gfx.3d': 'גרפיקה: תלת מימד (ניסיוני)',
     'stats.on': 'נתונים אנונימיים: פועל',
     'stats.off': 'נתונים אנונימיים: כבוי',
     'stats.aria': 'שליחת נתוני משחק אנונימיים, לשיפור המשחק',
@@ -109,6 +111,9 @@
     'help.duo': 'שני שחקנים',
     'help.tips': 'טיפים',
     'help.tip.block': 'הגנה בולמת שלושה רבעים מהנזק, רק כשמסתכלים לכיוון המכה.',
+    'help.tip.combo': 'קומבו: לוחצים שוב על אגרוף ברגע שהמכה פוגעת. המכה השלישית עפה רחוק (לצ\'ילי יש ארבע).',
+    'help.tip.parry': 'חסימה מושלמת: מתגוננים ממש רגע לפני המכה. לא מאבדים חיים, היריב נתקע, והמיוחד נטען מהר יותר.',
+    'help.tip.counter': 'מכת נגד: פוגעים ביריב בזמן שהוא מתחיל להכות, והמכה חזקה יותר.',
     'help.tip.special': 'המיוחד נטען מחדש: הפס הצהוב מתחת לחיים מראה מתי הוא מוכן.',
     'help.tip.time': 'נגמר הזמן? מנצח מי שנשאר לו יותר חיים באחוזים.',
     'help.tip.keys': '{esc} הפסקה, {h} עזרה, {m} השתקה.',
@@ -123,6 +128,9 @@
     'who.p1': 'שחקן 1',
     'who.p2': 'שחקן 2',
     'who.boss': 'בוס',
+    'callout.combo': '{n} מכות!',
+    'callout.counter': 'מכת נגד!',
+    'callout.parry': 'חסימה מושלמת!',
     'hud.special': 'מיוחד',
     'hud.ready': 'מיוחד מוכן!',
     'banner.round': 'סיבוב {n}',
@@ -214,6 +222,8 @@
     'levelName.hard': 'Hard',
     'sound.on': 'Sound: on',
     'sound.off': 'Sound: off',
+    'gfx.2d': 'Graphics: classic',
+    'gfx.3d': 'Graphics: 3D (experimental)',
     'stats.on': 'Anonymous stats: on',
     'stats.off': 'Anonymous stats: off',
     'stats.aria': 'Send anonymous game statistics to improve the game',
@@ -302,6 +312,9 @@
     'help.duo': 'Two players',
     'help.tips': 'Tips',
     'help.tip.block': 'Blocking stops three quarters of the damage, only when you face the blow.',
+    'help.tip.combo': 'Combo: press punch again as the blow lands. The third hit sends them flying (chili gets four).',
+    'help.tip.parry': 'Perfect block: guard just before the blow. No damage, your opponent is stuck, and your special charges faster.',
+    'help.tip.counter': 'Counter hit: strike while your opponent is starting a blow, and it hits harder.',
     'help.tip.special': 'Your special recharges: the yellow bar under your health shows when it is ready.',
     'help.tip.time': 'Time up? Whoever has the larger share of health left wins.',
     'help.tip.keys': '{esc} pause, {h} help, {m} mute.',
@@ -316,6 +329,9 @@
     'who.p1': 'Player 1',
     'who.p2': 'Player 2',
     'who.boss': 'Boss',
+    'callout.combo': '{n} hits!',
+    'callout.counter': 'Counter!',
+    'callout.parry': 'Perfect block!',
     'hud.special': 'Special',
     'hud.ready': 'Special ready!',
     'banner.round': 'Round {n}',
@@ -412,7 +428,8 @@
       if (globalThis.document) {
         document.documentElement.lang = l;
         document.documentElement.dir = SW.i18n.dir();
-        document.title = t('app.title');
+        // The public site has longer, searchable titles (tools/seo.mjs).
+        document.title = document.documentElement.dataset[l === 'he' ? 'titleHe' : 'titleEn'] || t('app.title');
       }
       return true;
     },

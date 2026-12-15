@@ -60,6 +60,15 @@
       tone(180, 0.12, 'square', 0.18, 90);
     },
     block: () => tone(900, 0.07, 'square', 0.12, 700),
+    parry: () => {
+      tone(1320, 0.09, 'triangle', 0.18);
+      tone(1760, 0.18, 'triangle', 0.14, null, 0.06);
+    },
+    finisher: () => {
+      noise(0.2, 0.4, 900);
+      tone(140, 0.25, 'square', 0.22, 60);
+    },
+    counter: () => tone(1000, 0.12, 'square', 0.12, 1500),
     shoot: () => tone(500, 0.18, 'sawtooth', 0.12, 220),
     flame: () => noise(0.35, 0.25, 900),
     roll: () => tone(90, 0.5, 'sawtooth', 0.15, 160),

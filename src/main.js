@@ -14,6 +14,8 @@
     ls = null; // storage blocked: play without saving
   }
   const state = SW.storage.load(ls);
+  // First visit: use the language of the page (the site also has /en/). After that, the saved choice.
+  if (!SW.storage.exists(ls) && SW.i18n.LANGS.includes(document.documentElement.lang)) state.settings.lang = document.documentElement.lang;
   const stats = SW.analytics.create({
     config: SW.config,
     protocol: () => location.protocol,
@@ -66,6 +68,7 @@
     document.querySelectorAll('[data-i18n-aria]').forEach((el) => el.setAttribute('aria-label', t(el.dataset.i18nAria)));
     setMuted(SW.audio.isMuted(), true);
     setStats(state.settings.analytics, true);
+    gfxLabel();
     refreshMenu();
   }
 
@@ -106,6 +109,41 @@
     const rec = $('#menu-record');
     rec.hidden = !state.stats.runsWon;
     rec.textContent = t('menu.record', { n: state.stats.runsWon });
+  }
+
+  // 2D or 3D drawing. Three.js is loaded only when 3D is on; if it cannot load
+  // (file://, no WebGL) the game stays in 2D.
+  let r3d = null;
+  async function setGraphics(mode, quiet) {
+    let used = '2d';
+    if (mode === '3d') {
+      try {
+        if (!globalThis.THREE) globalThis.THREE = await import(new URL('vendor/three/three.module.js', document.baseURI).href);
+        if (!r3d && SW.render3d.available()) r3d = SW.render3d.create($('#game3d'), $('#game'));
+        if (r3d) {
+          renderer = r3d;
+          used = '3d';
+        }
+      } catch (e) {
+        console.warn('3D unavailable, using 2D', e && e.message);
+      }
+    }
+    if (used === '2d') renderer = SW.render.create($('#game'));
+    $('#stage').classList.toggle('is-3d', used === '3d');
+    if (!quiet) {
+      state.settings.graphics = mode;
+      persist();
+      log.event('graphics_set', { mode, used });
+    }
+    gfxLabel();
+    return used;
+  }
+
+  function gfxLabel() {
+    const on = $('#stage').classList.contains('is-3d');
+    const b = document.querySelector('[data-action="gfx"]');
+    b.setAttribute('aria-pressed', String(on));
+    b.textContent = t(on ? 'gfx.3d' : 'gfx.2d');
   }
 
   function setStats(on, quiet) {
@@ -446,8 +484,20 @@
         case 'matchEnd':
           showResult(e.winner);
           break;
-        case 'hit':
-          SW.audio.play('hit');
+        case 'hit': {
+          SW.audio.play(e.kind === 'finisher' ? 'finisher' : 'hit');
+          const by = 1 - e.target;
+          if (e.counter) {
+            SW.audio.play('counter');
+            renderer.callout(by, t('callout.counter'), '#FF9F1C');
+          } else if (e.combo >= 2) {
+            renderer.callout(by, t('callout.combo', { n: e.combo }), e.combo >= 3 ? '#FF6B6B' : '#FFE066');
+          }
+          break;
+        }
+        case 'parry':
+          SW.audio.play('parry');
+          renderer.callout(e.target, t('callout.parry'), '#7FDBFF');
           break;
         case 'block':
           SW.audio.play('block');
@@ -572,6 +622,9 @@
     const keys = t('help.tip.keys', { esc: '<kbd>Esc</kbd>', h: '<kbd>H</kbd>', m: '<kbd>M</kbd>' });
     return `<ul class="tips">
       <li>${t('help.tip.block')}</li>
+      <li>${t('help.tip.combo')}</li>
+      <li>${t('help.tip.parry')}</li>
+      <li>${t('help.tip.counter')}</li>
       <li>${t('help.tip.special')}</li>
       <li>${t('help.tip.time')}</li>
       <li>${keys}</li>
@@ -697,6 +750,9 @@
         pick(ids[Math.floor(Math.random() * ids.length)]);
         break;
       }
+      case 'gfx':
+        setGraphics(state.settings.graphics === '3d' ? '2d' : '3d');
+        break;
       case 'stats':
         setStats(!state.settings.analytics);
         break;
@@ -743,6 +799,7 @@
   function init() {
     SW.i18n.setLang(state.settings.lang);
     renderer = SW.render.create($('#game'));
+    if (state.settings.graphics === '3d') setGraphics('3d', true);
     buildMenu();
     applyStatic();
     SW.input.attach(window);

@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en" dir="ltr" data-title-he="מלחמת הסלט – משחק מכות חינמי בדפדפן, בלי הורדה" data-title-en="Salad War – Free Browser Fighting Game, No Download">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src-elem 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data:; connect-src https://cloud.umami.is; manifest-src 'self'; base-uri 'self'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<base href="../">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#EEF5D6">
+<title>Salad War – Free Browser Fighting Game, No Download</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="styles.css">
+<meta name="description" content="A funny fighting game with vegetables: tomato, chili, watermelon and onion. Free, no sign-up, no download. Play against the computer or with a friend on one keyboard.">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<link rel="canonical" href="https://talshloman.github.io/salad-war-site/en/">
+<link rel="alternate" hreflang="he" href="https://talshloman.github.io/salad-war-site/">
+<link rel="alternate" hreflang="en" href="https://talshloman.github.io/salad-war-site/en/">
+<link rel="alternate" hreflang="x-default" href="https://talshloman.github.io/salad-war-site/en/">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Salad War">
+<meta property="og:title" content="Salad War – Free Browser Fighting Game, No Download">
+<meta property="og:description" content="A funny fighting game with vegetables: tomato, chili, watermelon and onion. Free, no sign-up, no download. Play against the computer or with a friend on one keyboard.">
+<meta property="og:url" content="https://talshloman.github.io/salad-war-site/en/">
+<meta property="og:image" content="https://talshloman.github.io/salad-war-site/og-en.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Tomato, chili, watermelon and onion ready to fight in Salad War">
+<meta property="og:locale" content="en_US">
+<meta property="og:locale:alternate" content="he_IL">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Salad War – Free Browser Fighting Game, No Download">
+<meta name="twitter:description" content="A funny fighting game with vegetables: tomato, chili, watermelon and onion. Free, no sign-up, no download. Play against the computer or with a friend on one keyboard.">
+<meta name="twitter:image" content="https://talshloman.github.io/salad-war-site/og-en.png">
+<meta name="twitter:image:alt" content="Tomato, chili, watermelon and onion ready to fight in Salad War">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":["VideoGame","WebApplication"],"name":"Salad War","alternateName":"מלחמת הסלט","url":"https://talshloman.github.io/salad-war-site/en/","description":"A funny fighting game with vegetables: tomato, chili, watermelon and onion. Free, no sign-up, no download. Play against the computer or with a friend on one keyboard.","image":"https://talshloman.github.io/salad-war-site/og-en.png","inLanguage":["he","en"],"genre":["Fighting","Casual"],"applicationCategory":"GameApplication","gamePlatform":"Web browser","operatingSystem":"Any","browserRequirements":"Requires JavaScript","playMode":["SinglePlayer","MultiPlayer"],"isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"ILS"}}</script>
+</head>
+<body>
+<noscript><p>A funny fighting game with vegetables: tomato, chili, watermelon and onion. Free, no sign-up, no download. Play against the computer or with a friend on one keyboard. <a href="en/guide.html">Full guide</a></p></noscript>
+<main id="app">
+
+  <section id="screen-menu" class="screen" aria-labelledby="menu-title">
+    <div class="menu-brand">
+    <div class="hero" id="menu-hero"></div>
+    <h1 id="menu-title" data-i18n="app.title">Salad War</h1>
+    <p class="lead" data-i18n="menu.lead">Four veggies. One arena. Only one stays fresh.</p>
+    </div>
+    <div class="menu-main">
+    <div class="menu-buttons">
+      <button type="button" class="btn btn-primary" data-action="run-continue-saved" id="btn-continue" hidden></button>
+      <button type="button" class="btn btn-primary" data-action="run-new" data-i18n="menu.run">Salad Quest</button>
+      <button type="button" class="btn" data-action="mode-1p" data-i18n="menu.quick">Quick fight vs CPU</button>
+      <button type="button" class="btn" data-action="mode-2p" data-i18n="menu.twoP">Two players, one keyboard</button>
+      <button type="button" class="btn btn-ghost" data-action="help" data-i18n="menu.help">How to play</button>
+    </div>
+    <fieldset class="difficulty">
+      <legend data-i18n="menu.level">Level</legend>
+      <label><input type="radio" name="level" value="easy"> <span data-i18n="level.easy">Easy · 3 fights</span></label>
+      <label><input type="radio" name="level" value="normal" checked> <span data-i18n="level.normal">Normal · 5 fights</span></label>
+      <label><input type="radio" name="level" value="hard"> <span data-i18n="level.hard">Hard · 7 fights</span></label>
+    </fieldset>
+    <p class="hint" id="menu-record" hidden></p>
+    <div class="row">
+      <button type="button" class="chip-btn" data-action="mute" aria-pressed="false"></button>
+      <button type="button" class="chip-btn" data-action="gfx" aria-pressed="false"></button>
+      <button type="button" class="chip-btn" data-action="stats" aria-pressed="true" data-i18n-aria="stats.aria" hidden></button>
+      <button type="button" class="chip-btn" data-action="lang" data-i18n="lang.other" data-i18n-aria="lang.otherAria">עברית</button>
+    </div>
+    </div>
+  </section>
+
+  <section id="screen-select" class="screen" aria-labelledby="select-title" hidden>
+    <h2 id="select-title"></h2>
+    <p class="hint" id="select-hint"></p>
+    <div class="roster" id="roster"></div>
+    <div class="row">
+      <button type="button" class="btn btn-ghost" data-action="random" data-i18n="select.random">Random</button>
+      <button type="button" class="btn btn-ghost" data-action="back" data-i18n="common.back">Back</button>
+    </div>
+  </section>
+
+  <section id="screen-run" class="screen" aria-labelledby="run-title" hidden>
+    <p class="run-progress" id="run-progress"></p>
+    <h2 id="run-title"></h2>
+    <p class="hint" id="run-hint"></p>
+    <div class="run-layout">
+      <div class="choices" id="run-choices"></div>
+      <aside class="card bowl-card" aria-labelledby="bowl-title">
+        <h3 id="bowl-title" data-i18n="run.bowl">Your bowl</h3>
+        <div class="bowl" id="run-bowl"></div>
+        <div class="flavors" id="run-flavors"></div>
+        <h3 data-i18n="run.seasonings">Seasonings</h3>
+        <div class="seasoning-list" id="run-seasonings"></div>
+        <p class="boss-line" id="run-boss"></p>
+        <p class="mult-line" id="run-mult"></p>
+      </aside>
+    </div>
+    <div class="row">
+      <button type="button" class="btn btn-ghost" data-action="run-abandon" id="btn-abandon"></button>
+      <button type="button" class="btn btn-ghost" data-action="menu" data-i18n="common.menu">Menu</button>
+    </div>
+  </section>
+
+  <section id="screen-help" class="screen" aria-labelledby="help-title" hidden>
+    <h2 id="help-title" data-i18n="menu.help">How to play</h2>
+    <p class="hint" data-i18n="help.goal">Bring your opponent's health to zero. Win two rounds to win the fight.</p>
+    <div class="help-grid" id="help-grid"></div>
+    <p class="hint site-links"><a href="en/guide.html">Full guide</a> · <a href="privacy.html">Privacy policy</a></p>
+    <button type="button" class="btn btn-primary" data-action="back" data-i18n="common.back">Back</button>
+  </section>
+
+  <section id="screen-game" class="screen screen-game" data-i18n-aria="arena.label" hidden>
+    <div class="stage" id="stage">
+      <canvas id="game3d" aria-hidden="true"></canvas>
+      <canvas id="game" role="img" tabindex="-1" data-i18n-aria="arena.label"></canvas>
+      <div class="game-btns">
+        <button type="button" data-action="pause" data-i18n-aria="game.pause" title="Esc">❚❚</button>
+        <button type="button" data-action="howto" data-i18n-aria="menu.help" title="H">?</button>
+      </div>
+      <div class="touch" id="touch" hidden>
+        <div class="pad">
+          <button type="button" data-key="KeyA" data-i18n-aria="touch.left">◀</button>
+          <button type="button" data-key="KeyS" data-i18n-aria="touch.block">🛡</button>
+          <button type="button" data-key="KeyD" data-i18n-aria="touch.right">▶</button>
+        </div>
+        <div class="pad">
+          <button type="button" data-key="KeyW" data-i18n-aria="touch.jump">⤒</button>
+          <button type="button" data-key="KeyQ" class="big" data-i18n-aria="touch.attack">👊</button>
+          <button type="button" data-key="KeyE" class="big special" data-i18n-aria="touch.special">★</button>
+        </div>
+      </div>
+      <div class="overlay" id="overlay-pause" role="dialog" aria-modal="true" aria-labelledby="pause-title" hidden>
+        <div class="card dialog">
+          <h2 id="pause-title" data-i18n="pause.title">Paused</h2>
+          <button type="button" class="btn btn-primary" data-action="resume" data-i18n="pause.resume">Resume</button>
+          <button type="button" class="btn" data-action="restart" data-i18n="pause.restart">Restart</button>
+          <button type="button" class="btn btn-ghost" data-action="menu" data-i18n="common.menu">Menu</button>
+        </div>
+      </div>
+      <div class="overlay" id="overlay-howto" role="dialog" aria-modal="true" aria-labelledby="howto-title" hidden>
+        <div class="card dialog howto">
+          <h2 id="howto-title" data-i18n="menu.help">How to play</h2>
+          <div id="howto-body"></div>
+          <button type="button" class="btn btn-primary" data-action="resume" data-i18n="howto.back">Back to the fight</button>
+        </div>
+      </div>
+      <div class="overlay" id="overlay-result" role="dialog" aria-modal="true" aria-labelledby="result-title" hidden>
+        <div class="card dialog">
+          <div class="result-art" id="result-art"></div>
+          <h2 id="result-title"></h2>
+          <p id="result-sub"></p>
+          <button type="button" class="btn btn-primary" data-action="run-next" id="res-continue" data-i18n="common.continue">Continue</button>
+          <button type="button" class="btn btn-primary" data-action="restart" id="res-again" data-i18n="result.again">Fight again</button>
+          <button type="button" class="btn" data-action="reselect" id="res-reselect" data-i18n="result.reselect">Choose fighters</button>
+          <button type="button" class="btn btn-ghost" data-action="menu" data-i18n="common.menu">Menu</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="rotate-hint" aria-hidden="true"><span data-i18n="rotate">Turn your device sideways</span> 📱↻</div>
+  <p class="sr-only" aria-live="polite" id="announcer"></p>
+</main>
+
+<script src="src/config.js"></script>
+<script src="src/data.js"></script>
+<script src="src/art.js"></script>
+<script src="src/engine.js"></script>
+<script src="src/ai.js"></script>
+<script src="src/i18n.js"></script>
+<script src="src/run.js"></script>
+<script src="src/storage.js"></script>
+<script src="src/log.js"></script>
+<script src="src/analytics.js"></script>
+<script src="src/audio.js"></script>
+<script src="src/input.js"></script>
+<script src="src/render.js"></script>
+<script src="src/render3d.js"></script>
+<script src="src/main.js"></script>
+</body>
+</html>

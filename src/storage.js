@@ -11,7 +11,7 @@
   function defaults() {
     return {
       v: VERSION,
-      settings: { lang: 'he', muted: false, level: 'normal', analytics: true },
+      settings: { lang: 'he', muted: false, level: 'normal', analytics: true, graphics: '2d' },
       run: null,
       stats: { runsStarted: 0, runsWon: 0, runsLost: 0, fightsWon: 0, bestLevel: null },
     };
@@ -43,6 +43,7 @@
     if (SW.i18n && SW.i18n.LANGS.includes(s.lang)) out.settings.lang = s.lang;
     if (typeof s.muted === 'boolean') out.settings.muted = s.muted;
     if (typeof s.analytics === 'boolean') out.settings.analytics = s.analytics;
+    if (s.graphics === '2d' || s.graphics === '3d') out.settings.graphics = s.graphics;
     if (LEVELS.includes(s.level)) out.settings.level = s.level;
     out.run = data.run && SW.run ? SW.run.restore(data.run) : null;
     const st = data.stats || {};
@@ -64,6 +65,10 @@
     return migrate(safeGet(store, KEY), legacy);
   }
 
+  function exists(store) {
+    return safeGet(store, KEY) !== null;
+  }
+
   function save(store, state) {
     try {
       if (store) store.setItem(KEY, JSON.stringify(state));
@@ -78,5 +83,5 @@
     return LEVELS.indexOf(b) > LEVELS.indexOf(a) ? b : a;
   }
 
-  SW.storage = { KEY, VERSION, defaults, migrate, load, save, rankLevel };
+  SW.storage = { KEY, VERSION, defaults, migrate, load, exists, save, rankLevel };
 })((globalThis.SW = globalThis.SW || {}));
