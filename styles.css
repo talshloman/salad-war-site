@@ -523,3 +523,80 @@ kbd {
   .fighter .ability { font-size: 14px; line-height: 1.25; }
   #screen-select .btn, #screen-run .btn { font-size: 18px; padding: 8px 22px; }
 }
+
+/* A fight never scrolls, whatever the padding of the other screens. */
+.screen-game { padding-top: 0; padding-bottom: 0; overflow: hidden; }
+.dialog { max-height: 100%; overflow-y: auto; }
+
+/* Phones held sideways: windows grow in width, not in height. */
+@media (max-height: 520px) {
+  #overlay-pause .dialog, #overlay-result .dialog { flex-flow: row wrap; justify-content: center; align-items: center; gap: 8px; max-width: 94%; padding: 12px 16px; }
+  #overlay-pause h2, #overlay-result h2, #overlay-result p { flex: 0 0 100%; margin: 0; }
+  #overlay-pause h2, #overlay-result h2 { font-size: 26px; }
+  #overlay-result p { font-size: 15px; }
+  #overlay-pause .btn, #overlay-result .btn { font-size: 16px; padding: 8px 16px; border-width: 3px; box-shadow: 0 3px 0 var(--ink); }
+  .result-art svg { width: auto; height: 84px; display: block; }
+
+  #screen-run { gap: 6px; padding-top: 8px; padding-bottom: 8px; }
+  #screen-run h2 { font-size: 22px; }
+  #screen-run .hint { font-size: 14px; min-height: 0; }
+  #screen-run .run-progress { font-size: 13px; padding: 2px 12px; }
+  #screen-run .row .btn { font-size: 14px; padding: 4px 14px; border-width: 3px; }
+  .bowl-card { padding: 8px 12px; font-size: 13px; }
+  .bowl-card h3 { font-size: 14px; margin: 0 0 2px; }
+  .bowl-card p { font-size: 12px; margin: 2px 0 0; }
+  .bowl-card .bowl { min-height: 34px; padding: 2px 8px; margin-bottom: 4px; }
+  .bowl-card .bowl svg { width: 22px; }
+}
+@media (max-height: 310px) {
+  .result-art svg { height: 56px; }
+  #screen-run .hint, #screen-run .fighter .tag { display: none; }
+  #screen-run .fighter svg { width: 60px; }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  /* The bowl is information, so if it grows it scrolls by itself and the buttons stay in view. */
+  .bowl-card { max-height: calc(100vh - 136px); max-height: calc(100dvh - 136px); overflow-y: auto; }
+  #screen-run .boss-card { padding: 6px 14px; display: grid; grid-template-columns: auto 1fr; gap: 2px 14px; max-width: 480px; }
+  #screen-run .boss-card svg { grid-row: 1 / span 4; align-self: center; }
+  #screen-run .boss-card .btn { grid-column: 1 / -1; justify-self: center; }
+  #screen-run .choices .btn { font-size: 16px; padding: 6px 18px; border-width: 3px; box-shadow: 0 3px 0 var(--ink); }
+  #screen-run .end-card { padding: 8px 18px; }
+}
+@media (max-height: 310px) and (orientation: landscape) {
+  .bowl-card { max-height: calc(100vh - 112px); max-height: calc(100dvh - 112px); }
+  #screen-run { gap: 4px; padding-top: 6px; padding-bottom: 6px; }
+  #screen-run .choices { gap: 8px; }
+  #screen-run .seasoning { width: 138px; padding: 5px; border-radius: 18px; }
+  #screen-run .seasoning .icon { font-size: 26px; }
+  #screen-run .seasoning .name { font-size: 15px; }
+  #screen-run .end-card svg, #screen-run .boss-card svg { width: 64px; }
+}
+@media (max-height: 520px) and (orientation: landscape) and (max-width: 720px) {
+  .run-layout { grid-template-columns: minmax(0, 1fr) 168px; gap: 8px; }
+  #screen-run .choices .fighter { width: 140px; }
+  #screen-run .seasoning { width: 118px; }
+  #screen-run .seasoning .tag { font-size: 11px; line-height: 1.2; }
+}
+@media (max-height: 310px) and (orientation: landscape) {
+  .bowl-card { max-height: calc(100vh - 122px); max-height: calc(100dvh - 122px); }
+  #screen-run .fighter { padding: 5px; box-shadow: 0 3px 0 var(--ink); }
+  #screen-run .fighter svg { width: 50px; }
+  #screen-run .fighter .name { font-size: 17px; line-height: 1.2; }
+}
+@media (max-height: 275px) and (orientation: landscape) {
+  #screen-run .run-progress { display: none; }
+  #screen-run .fighter svg, #screen-run .end-card svg, #screen-run .boss-card svg { width: 42px; }
+  .bowl-card { max-height: calc(100vh - 96px); max-height: calc(100dvh - 96px); }
+  #screen-run .boss-card .quote, #screen-run .boss-card .mult { font-size: 13px; }
+}
+@media (max-height: 275px) and (orientation: landscape) and (max-width: 620px) {
+  .run-layout { grid-template-columns: minmax(0, 1fr) 150px; }
+  #screen-run .seasoning { width: 116px; border-width: 3px; }
+  #screen-run .choices .fighter { width: 130px; }
+}
+@media (max-height: 275px) and (orientation: landscape) {
+  #screen-run .boss-card { padding: 4px 10px; font-size: 13px; gap: 0 10px; border-width: 3px; }
+  #screen-run .boss-card h3 { font-size: 16px; }
+  #screen-run .boss-card .mult { padding: 0 8px; border-width: 2px; }
+  #screen-run .boss-card .btn { font-size: 14px; padding: 4px 14px; }
+}

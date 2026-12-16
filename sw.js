@@ -3,7 +3,7 @@
 // Every version has its own cache with all its files, so an old page never meets a new script.
 'use strict';
 
-const VERSION = '0430ac8a4929';
+const VERSION = 'fa5699d5a15d';
 const CORE = {
   "apple-touch-icon.png": "2d69f60f7ea0373808208d9dbc407e997210028c62f027695137c5e49c314ffd",
   "en/guide.html": "534be3680eaaa04f41bc73ff324c04f57cbcd2f46d7a185be18cc132d1f7bb48",
@@ -34,7 +34,7 @@ const CORE = {
   "src/run.js": "e6a5f11ece4435adbef52dbc10527eff15ed754ca95142591f485d97aff30468",
   "src/storage.js": "c571e9d355a3bc81f3e27c0423419582ad5a015c33029a0be5a7d7c700726ba4",
   "src/worlds3d.js": "3a6c2af55bcbca624bd8e8d157bfdf1af8cdbafd7464dfa7e2cf18a22c945fc4",
-  "styles.css": "342e3f64c1001e3c6ac231c9a8cb2bd4378cae5888476d42d628fa007477fb6b"
+  "styles.css": "ccb0f716aef9a1f4cbb208d68bb1d4293435dadd43d017efb604e8243c8c7c2d"
 }; // path -> SHA-256: saved on the first visit
 const EXTRA = {
   "vendor/three/three.core.js": "613e370f76638fdef83926642bf256dc9615684922de1ce1f63a8583e5d78578",
