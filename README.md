@@ -1,7 +1,5 @@
-# Salad War · מלחמת הסלט
+# Messy Lunch
 
-Play: https://talshloman.github.io/salad-war-site/
+The game moved to https://salad.messylunch.com/
 
-Privacy: https://talshloman.github.io/salad-war-site/privacy.html
-
-This repository only holds the published web build.
+This repository only holds the published pages.
