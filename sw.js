@@ -3,7 +3,7 @@
 // Every version has its own cache with all its files, so an old page never meets a new script.
 'use strict';
 
-const VERSION = '24c5bf63c59f';
+const VERSION = 'e1393634d9dd';
 const CORE = {
   "apple-touch-icon.png": "2d69f60f7ea0373808208d9dbc407e997210028c62f027695137c5e49c314ffd",
   "en/guide.html": "40a45b490f967341942703d9eaa7c28bd67084a5a10ef92c70507b1451879e13",
@@ -16,27 +16,27 @@ const CORE = {
   "manifest-en.webmanifest": "cc69e52de28226de41e73bc1d78ae52cef0b24c56d74c8199200025d2a238fc4",
   "manifest.webmanifest": "82c621d2948d3d91150a4c6298fa95be1de1bd5b0927160b4aeb377a37e28e7c",
   "privacy.html": "a349e0417b3f49b7dc054a66ef8bd02513d67304510fa838b526931dd1e7106c",
-  "src/ai.js": "76b71e6e103ec4eb9572d9ae2d17a8b5d6433b81cbbd64aa11e9ada6fa5af5f3",
-  "src/analytics.js": "54711664f8f94cd5ab169087f302cd0a7fd53907f1e52e2081e4c5351f92ede1",
-  "src/art.js": "4245d63f2e7d492e0a011131e63de88c522958b846db6e4fe27ef1ac98e8eba6",
-  "src/audio.js": "59e92a7d1f73cec98f591a85ee2bdfb890fd4202fcd6d22b54d29d6fdd05f28b",
-  "src/config.js": "f16e7bcd942c1b014bc4684d1cb5ae0e11b80c240e6a60201f93851aa8786a32",
-  "src/daily.js": "a997a8cae67c56d28ec61ae884208ff79166822f197e4b0f2423dd9fe8dbcca4",
-  "src/data.js": "556330d209e8476ba913b1a9b0c9374d06ef81ffe8697674c18e6ad3c82bd782",
-  "src/engine.js": "5846f8391eb07a9824e453909fc557cdff8e174674661fdea5ab82081ccc2dc1",
-  "src/graphics.js": "bdd15f2d26da8e93027f8f84b76bfebbd4a8ad4de694337497ff84ac8cecf4f3",
-  "src/i18n.js": "1f001172b906aee17cab783f8f7a00e95657faa66c27e7e5489a771f3e3aa051",
-  "src/input.js": "1394142950ed1c8fadfcde400eda38644287bd112dd6aa5c5d544b961fdae43f",
-  "src/install.js": "a0247c8b09e0935bee0dde3f1be87e4f32a2bc59c3afaf2f77309bff4cc39118",
-  "src/log.js": "29f036d61f3d42c5a157614863c657510ea48a72b520d00fd34b35f1f5fa43e3",
-  "src/main.js": "0e8c4a3eaebf4358d1d945218e95897e50611320365a9d481d3d5fb83e768cf5",
-  "src/recipes.js": "00afeaf61fd9499dd29f2fef0865307ba56ade916fd67be0d600a7f69a2bacf8",
-  "src/render.js": "e36a52c44fe1f187ebe4c23e74cd74e59e72aacebd978962a565001c81feb14a",
-  "src/render3d.js": "e11c743a1144f5673257e66b7775218bded53d1dceb7b07449686f85085885db",
-  "src/run.js": "8f2d40e0405af4298f6898d6418b20f044ceea70aac4ea11828b31ee9e335375",
-  "src/storage.js": "3123477a0eda012dba2d2c76da090de9685af8b08eca7386335ef02f98a241e0",
-  "src/worlds3d.js": "3a6c2af55bcbca624bd8e8d157bfdf1af8cdbafd7464dfa7e2cf18a22c945fc4",
-  "styles.css": "8fc0266250bcfc3899ab77a9d14a426aeec6dc7ecbfe70375d3c4bdab31eed46"
+  "src/ai.js": "4ecb5d70f8a266feb5cd98c6c50ec7966a67bc90a32e1fcf1224de979be1fbdc",
+  "src/analytics.js": "55eec677d3e5d390016d55d8a45966ada78728a9134a07e2864555d92a90cd2a",
+  "src/art.js": "7a55efbe6f8ef9dd1c639763618922f62cba3e0ebcf61aca212766e07d10675a",
+  "src/audio.js": "16c4fa28c1b347ac11fa938d88e2f4e742dcd27e9802180384b590a1b1adfc48",
+  "src/config.js": "a4d3f3a4c8f90f64a10176485d59c6d36a9c1a8e40e63dd4d8ad9eaaf69ed1a1",
+  "src/daily.js": "8dcd89c4dd746323e1d12d8514deba6c1328d8fdbcdcd59bb5d83d6703cfc3c8",
+  "src/data.js": "30e9bf3c582645a963780e5b4e8aa3de2f585c0dc459bdea42389b1ed037e996",
+  "src/engine.js": "032846ad4e3df31a34bc49ea0917d88274b0994f3b7146263e3cf8395b4afb09",
+  "src/graphics.js": "501e2b6e0683c4fb8c910005bca10043bf318ef4d33da6db16abf75868a97c3d",
+  "src/i18n.js": "8138673c687b34d08bb3e5746b72ab4dc67b4798cb90d50d345ef9d4d9b21d0a",
+  "src/input.js": "c3506e66a13bb0a1f9a19b32957f01a1b6731a3ee5223cd4521b5330b3178952",
+  "src/install.js": "c9921de48d2e557377f7b5d01c6849b7bdd70239358097a0c249d600aad07e98",
+  "src/log.js": "77bba0b61a9f4670287ee9315863b79b3fe42640bf7677d3160463129dd62467",
+  "src/main.js": "c7e5ba20334f63ca6b4681f4a2a28773c6e8ab013a9b5eeee3e2d58f0c7e0f2b",
+  "src/recipes.js": "c0febc94751b8689f91d386fd5f254fe4e3213b88d5f9907b434c9312a2434e0",
+  "src/render.js": "f3498d869f27bcbd09344411984d1c92a6c569df82527623d06975f4fd79b5c6",
+  "src/render3d.js": "d3cbdc13a1c50c77a447ca420e59b17017a50077e022669754cfd0498ca3713d",
+  "src/run.js": "e395aed76545a3950b23f2bb25a38ce382b59cd86988e366eed2f9475de36aa7",
+  "src/storage.js": "be48e66977ee5966d1e11be040a4b34ca07c6bcfebcc1726bd777ccd6b014421",
+  "src/worlds3d.js": "486cfafa8d8a6b3ece62de8a738fb82dbe80689e864b55776db7bd804f3c6fba",
+  "styles.css": "a18d61789021d520158d4851a6f127e5b63a11e92ab29df8e954a676cfa4375d"
 }; // path -> SHA-256: saved on the first visit
 const EXTRA = {
   "vendor/three/three.core.js": "613e370f76638fdef83926642bf256dc9615684922de1ce1f63a8583e5d78578",
