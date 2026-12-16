@@ -7,6 +7,7 @@
   'use strict';
   SW.config = Object.freeze({
     version: '0.1.0',
+    siteUrl: 'https://talshloman.github.io/salad-war-site/', // in the text a player chooses to share
     umamiHost: 'https://cloud.umami.is',
     umamiWebsiteId: '3a2d3c02-2d85-4d75-89ab-e1fde1dded01',
     // Unfinished features. false = players never see them.

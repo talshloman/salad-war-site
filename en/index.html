@@ -51,8 +51,10 @@
     <div class="menu-buttons">
       <button type="button" class="btn btn-primary" data-action="run-continue-saved" id="btn-continue" hidden></button>
       <button type="button" class="btn btn-primary" data-action="run-new" data-i18n="menu.run">Salad Quest</button>
+      <button type="button" class="btn" data-action="daily" id="btn-daily"></button>
       <button type="button" class="btn" data-action="mode-1p" data-i18n="menu.quick">Quick fight vs CPU</button>
       <button type="button" class="btn" data-action="mode-2p" data-i18n="menu.twoP">Two players, one keyboard</button>
+      <button type="button" class="btn btn-ghost" data-action="book" id="btn-book"></button>
       <button type="button" class="btn btn-ghost" data-action="help" data-i18n="menu.help">How to play</button>
     </div>
     <fieldset class="difficulty">
@@ -103,6 +105,27 @@
       <button type="button" class="btn btn-ghost" data-action="run-abandon" id="btn-abandon"></button>
       <button type="button" class="btn btn-ghost" data-action="menu" data-i18n="common.menu">Menu</button>
     </div>
+  </section>
+
+  <section id="screen-daily" class="screen" aria-labelledby="daily-title" hidden>
+    <p class="run-progress" id="daily-date"></p>
+    <h2 id="daily-title" data-i18n="daily.title">Daily challenge</h2>
+    <p class="hint" data-i18n="daily.hint">Today everyone gets the same fighter, the same choices and the same boss. Three fights, then you serve.</p>
+    <div class="daily-duel" id="daily-duel"></div>
+    <p class="daily-best" id="daily-best"></p>
+    <p class="hint" data-i18n="daily.points">A win: 100 points, up to 100 for the health you have left, and 50 for 2:0. The boss counts double.</p>
+    <div class="row">
+      <button type="button" class="btn btn-primary" data-action="daily-play" id="daily-play"></button>
+      <button type="button" class="btn" data-action="share" id="daily-share" hidden></button>
+      <button type="button" class="btn btn-ghost" data-action="menu" data-i18n="common.menu">Menu</button>
+    </div>
+  </section>
+
+  <section id="screen-book" class="screen" aria-labelledby="book-title" hidden>
+    <h2 id="book-title"></h2>
+    <p class="hint" data-i18n="book.hint">Every salad that beats a boss goes into the book. One salad can fit several recipes.</p>
+    <ul class="book" id="book-list" tabindex="0" aria-labelledby="book-title"></ul>
+    <button type="button" class="btn btn-primary" data-action="back" data-i18n="common.back">Back</button>
   </section>
 
   <section id="screen-help" class="screen" aria-labelledby="help-title" hidden>
@@ -183,6 +206,8 @@
 <script src="src/ai.js"></script>
 <script src="src/i18n.js"></script>
 <script src="src/run.js"></script>
+<script src="src/daily.js"></script>
+<script src="src/recipes.js"></script>
 <script src="src/storage.js"></script>
 <script src="src/log.js"></script>
 <script src="src/analytics.js"></script>

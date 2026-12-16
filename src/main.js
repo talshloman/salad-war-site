@@ -40,9 +40,18 @@
     acc: 0,
     state,
     log,
+    daily: false, // the quest on screen is today's challenge, not the player's own
+    news: [], // recipes the last salad added to the book
   };
 
-  const screens = ['menu', 'select', 'run', 'help', 'game'];
+  // The player's own quest and today's challenge are saved side by side.
+  const current = () => (app.daily ? state.daily && state.daily.run : state.run);
+  function setCurrent(run) {
+    if (app.daily) state.daily.run = run;
+    else state.run = run;
+  }
+
+  const screens = ['menu', 'select', 'run', 'daily', 'book', 'help', 'game'];
   let currentScreen = 'menu';
 
   function show(name) {
@@ -85,6 +94,8 @@
       buildRoster();
       selectPrompt();
     } else if (currentScreen === 'run') renderRun();
+    else if (currentScreen === 'daily') renderDaily();
+    else if (currentScreen === 'book') buildBook();
     else if (currentScreen === 'help') buildHelp();
   }
 
@@ -109,6 +120,9 @@
     const live = r && r.phase !== 'won' && r.phase !== 'lost';
     cont.hidden = !live;
     if (live) cont.textContent = `${t('menu.continue')} · ${name(r.fighter)} · ${t('run.progress', { n: Math.min(r.fightsWon + 1, r.fightsTotal), total: r.fightsTotal })}`;
+    const day = today();
+    $('#btn-daily').textContent = day.best ? t('menu.dailyBest', { n: day.best }) : t('daily.title');
+    $('#btn-book').textContent = t('menu.book', bookCount());
     const rec = $('#menu-record');
     document.querySelector('[data-action="mode-2p"]').hidden = touchOnly(); // two players need a keyboard
     rec.hidden = !state.stats.runsWon;
@@ -318,6 +332,7 @@
   // ---------- the run ----------
   function newRun(fighter) {
     const seed = Math.floor(Math.random() * 0xffffffff);
+    app.daily = false;
     state.run = R.createRun({ fighter, level: app.level, seed });
     state.stats.runsStarted++;
     persist();
@@ -330,6 +345,107 @@
     abandonArmed = false;
     renderRun();
     show('run');
+  }
+
+  // ---------- today's challenge ----------
+  // Yesterday's result makes room for today's the first time anything asks.
+  function today() {
+    if (app.daily && (currentScreen === 'run' || currentScreen === 'game')) return state.daily; // past midnight: finish it first
+    const date = SW.daily.key(new Date());
+    if (!state.daily || state.daily.date !== date) state.daily = SW.daily.fresh(date);
+    return state.daily;
+  }
+
+  const liveDaily = (day) => day.run && day.run.phase !== 'won' && day.run.phase !== 'lost';
+
+  function renderDaily() {
+    const day = today();
+    const plan = SW.daily.plan(day.date);
+    const side = (def, role) => `<div class="duel-side" style="background:${def.chip}">${SW.art.portraitSvg(def)}<span class="name">${esc(name(def.id))}</span><span class="role">${t(role)}</span></div>`;
+    $('#daily-date').textContent = dateText(day.date);
+    $('#daily-duel').innerHTML = side(SW.FIGHTERS[plan.fighter], 'daily.you') + side(SW.BOSSES[plan.boss], 'daily.boss');
+    $('#daily-best').textContent = day.best ? `${t('daily.best', { n: day.best, max: SW.daily.MAX_SCORE })} ${SW.daily.marks(day.wins)}` : t('daily.noBest');
+    $('#daily-play').textContent = t(liveDaily(day) ? 'common.continue' : day.tries ? 'daily.again' : 'daily.start');
+    const share = $('#daily-share');
+    share.hidden = !day.best;
+    share.textContent = t('daily.share');
+  }
+
+  // 16.12.2026 in Hebrew, 16 December 2026 in English.
+  const dateText = (date) => {
+    const [y, m, d] = date.split('-').map(Number);
+    if (SW.i18n.lang === 'he') return `${d}.${m}.${y}`;
+    return new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(Date.UTC(y, m - 1, d));
+  };
+
+  function openDaily() {
+    app.match = null;
+    renderDaily();
+    show('daily');
+  }
+
+  function playDaily() {
+    const day = today();
+    app.daily = true;
+    if (!liveDaily(day)) {
+      day.run = R.createRun({ daily: day.date });
+      day.tries++;
+      persist();
+      log.event('run_start', { fighter: day.run.fighter, level: day.run.level, daily: true });
+    }
+    openRun();
+  }
+
+  // Text only, and only when asked: the day, the score, a link to the game.
+  async function shareDaily(button) {
+    const day = app.daily && currentScreen === 'run' ? state.daily : today();
+    const url = SW.config.siteUrl + (SW.i18n.lang === 'en' ? 'en/' : '');
+    const text = `${t('daily.shareText', { date: dateText(day.date), n: day.best })}\n${SW.daily.marks(day.wins)}\n${url}`;
+    const say = (key) => {
+      button.textContent = t(key);
+      announce(t(key));
+    };
+    // The share sheet on a phone; on a computer, copying is what people expect.
+    if (navigator.share && matchMedia('(pointer: coarse)').matches) {
+      try {
+        await navigator.share({ text });
+        return;
+      } catch (e) {
+        if (e && e.name === 'AbortError') return; // closed without sending
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(text);
+      say('daily.copied');
+    } catch (e) {
+      say('daily.copyFailed');
+    }
+  }
+
+  // ---------- the recipe book ----------
+  const bookCount = () => ({ n: Object.keys(state.book).length, total: SW.recipes.IDS.length });
+
+  function buildBook() {
+    $('#book-title').textContent = t('book.title', bookCount());
+    $('#book-list').innerHTML = SW.recipes.IDS.map((id) => {
+      const n = state.book[id];
+      return `<li class="recipe${n ? '' : ' is-locked'}">
+        <span class="icon" aria-hidden="true">${n ? SW.recipes.RECIPES[id].icon : '?'}</span>
+        <span><b>${esc(t('recipe.' + id + '.name'))}</b><span class="how">${esc(t('recipe.' + id + '.how'))}</span>
+        <span class="times">${n ? t('book.times', { n }) : t('book.locked')}</span></span>
+      </li>`;
+    }).join('');
+  }
+
+  // Under the portrait at the end of a quest: points, new recipes and where to go next.
+  function endCard(run, def) {
+    const won = run.phase === 'won';
+    const news = won && app.news.length ? `<p class="news">${esc(t('book.news', { list: app.news.map((id) => t('recipe.' + id + '.name')).join(', ') }))}</p>` : '';
+    const points = run.daily ? `<p class="points">${t('daily.points.now', { n: run.score })}</p>` : '';
+    const next = run.daily
+      ? `<button type="button" class="btn btn-primary" data-action="share">${t('daily.share')}</button><button type="button" class="btn" data-action="daily">${t('daily.back')}</button>`
+      : `<button type="button" class="btn btn-primary" data-action="run-new">${t('run.new')}</button>`;
+    return `<div class="end-card">${SW.art.portraitSvg(def)}${points}${news}<div class="row">${next}</div></div>`;
   }
 
   function bowlHtml(run) {
@@ -366,11 +482,12 @@
   }
 
   function renderRun() {
-    const run = state.run;
+    const run = current();
     if (!run) return;
     const progress = Math.min(run.fightsWon + 1, run.fightsTotal);
     const where = run.phase === 'won' || run.phase === 'lost' ? '' : ` · ${t('run.arena', { arena: t('arena.' + R.arena(run)) })}`;
-    $('#run-progress').textContent = `${t('run.title')} · ${t('levelName.' + run.level)} · ${t('run.progress', { n: progress, total: run.fightsTotal })}${where}`;
+    const what = run.daily ? `${t('daily.title')} · ${t('daily.points.now', { n: run.score })}` : `${t('run.title')} · ${t('levelName.' + run.level)}`;
+    $('#run-progress').textContent = `${what} · ${t('run.progress', { n: progress, total: run.fightsTotal })}${where}`;
     let title = '';
     let hint = '';
     let choices = '';
@@ -404,15 +521,15 @@
         break;
       case 'won':
         title = t('run.wonTitle', null, female(run.boss));
-        hint = t('run.wonSub', { level: t('levelName.' + run.level) });
-        choices = `<div class="end-card">${SW.art.portraitSvg(SW.FIGHTERS[run.fighter])}<button type="button" class="btn btn-primary" data-action="run-new">${t('run.new')}</button></div>`;
+        hint = run.daily ? t('daily.won') : t('run.wonSub', { level: t('levelName.' + run.level) });
+        choices = endCard(run, SW.FIGHTERS[run.fighter]);
         break;
       case 'lost': {
         const last = run.history[run.history.length - 1];
         const foe = last ? last.opponent : run.boss;
         title = t('run.lostTitle');
         hint = t(SW.BOSSES[foe] ? 'run.lostBoss' : 'run.lostFight', { name: name(foe) }, female(foe));
-        choices = `<div class="end-card">${SW.art.portraitSvg(SW.engine.lookup(foe))}<button type="button" class="btn btn-primary" data-action="run-new">${t('run.new')}</button></div>`;
+        choices = endCard(run, SW.engine.lookup(foe));
         break;
       }
       default:
@@ -442,17 +559,17 @@
       $('#btn-abandon').focus();
       return;
     }
-    const run = state.run;
-    log.event('run_end', { won: false, abandoned: true, level: run.level, fights: run.fightsWon });
-    state.stats.runsLost++;
-    state.run = null;
+    const run = current();
+    log.event('run_end', { won: false, abandoned: true, level: run.level, fights: run.fightsWon, daily: app.daily });
+    if (app.daily) SW.daily.record(state.daily, run); // points already made still count
+    else state.stats.runsLost++;
+    setCurrent(null);
     persist();
-    app.match = null;
-    show('menu');
+    toMenu();
   }
 
   function startRunFight() {
-    const run = state.run;
+    const run = current();
     const boss = run.phase === 'boss';
     app.mode = 'run';
     startMatch({
@@ -467,17 +584,23 @@
 
   // The fight is over: update the run and say what happened.
   function runMatchEnd(winner) {
-    const run = state.run;
+    const run = current();
     if (!run || (run.phase !== 'fight' && run.phase !== 'boss')) return null;
     if (winner === 'draw') return 'draw'; // same fight again
     const boss = run.phase === 'boss';
     const foe = boss ? run.boss : run.current;
+    const me = app.match.fighters[0];
+    const points = winner === 0 && run.daily ? SW.daily.fightScore({ health: me.hp / me.maxHp, lostRounds: app.match.scores[1], boss }) : 0;
+    if (run.daily) run.score += points;
     if (winner === 0) {
       if (boss) {
         R.bossWon(run);
-        state.stats.runsWon++;
-        state.stats.bestLevel = SW.storage.rankLevel(state.stats.bestLevel, run.level);
-        log.event('run_end', { won: true, level: run.level, fights: run.fightsWon, mult: R.bossMultiplier(run) });
+        app.news = SW.recipes.add(state.book, run);
+        if (!run.daily) {
+          state.stats.runsWon++;
+          state.stats.bestLevel = SW.storage.rankLevel(state.stats.bestLevel, run.level);
+        }
+        log.event('run_end', { won: true, level: run.level, fights: run.fightsWon, mult: R.bossMultiplier(run), daily: app.daily });
       } else {
         R.fightWon(run);
         state.stats.fightsWon++;
@@ -485,17 +608,20 @@
     } else {
       if (boss) R.bossLost(run);
       else R.fightLost(run);
-      state.stats.runsLost++;
-      log.event('run_end', { won: false, level: run.level, fights: run.fightsWon, lost_to: foe });
+      if (!run.daily) state.stats.runsLost++;
+      log.event('run_end', { won: false, level: run.level, fights: run.fightsWon, lost_to: foe, daily: app.daily });
+    }
+    if (run.phase === 'won' || run.phase === 'lost') {
+      if (run.daily) SW.daily.record(state.daily, run);
     }
     persist();
-    return { won: winner === 0, boss, foe };
+    return { won: winner === 0, boss, foe, points };
   }
 
   // ---------- match ----------
   function labels() {
     if (app.mode === '2p') return [t('who.p1'), t('who.p2')];
-    if (app.mode === 'run' && state.run && state.run.phase === 'boss') return [t('who.you'), t('who.boss')];
+    if (app.mode === 'run' && current() && current().phase === 'boss') return [t('who.you'), t('who.boss')];
     return [t('who.you'), t('who.cpu')];
   }
 
@@ -675,6 +801,7 @@
         art = SW.art.portraitSvg(SW.engine.lookup(r.foe));
         title = t('result.youWin');
         sub = r.boss ? t('run.wonTitle', null, female(r.foe)) : t('run.squashed', { name: name(r.foe) }, female(r.foe));
+        if (r.points) sub += ' ' + t('daily.points.add', { n: r.points });
         SW.audio.play('win');
       } else {
         art = SW.art.portraitSvg(SW.engine.lookup(r.foe));
@@ -859,7 +986,7 @@
     if (waiting) drawWith(waiting.next);
   }
 
-  function onAction(action) {
+  function onAction(action, el) {
     SW.audio.unlock();
     switch (action) {
       case 'mode-1p':
@@ -873,6 +1000,7 @@
         break;
       case 'run-continue-saved':
         SW.audio.play('click');
+        app.daily = false;
         openRun();
         break;
       case 'run-next':
@@ -881,12 +1009,28 @@
         break;
       case 'run-boss':
         SW.audio.play('click');
-        R.startBoss(state.run);
+        R.startBoss(current());
         persist();
         startRunFight();
         break;
       case 'run-abandon':
         abandonRun();
+        break;
+      case 'daily':
+        SW.audio.play('click');
+        openDaily();
+        break;
+      case 'daily-play':
+        SW.audio.play('click');
+        playDaily();
+        break;
+      case 'share':
+        shareDaily(el);
+        break;
+      case 'book':
+        SW.audio.play('click');
+        buildBook();
+        show('book');
         break;
       case 'help':
         SW.audio.play('click');
@@ -948,9 +1092,9 @@
         break;
       case 'menu':
         // Leaving a run fight midway: the run waits at the same opponent.
-        if (app.mode === 'run' && state.run) {
-          const back = R.restore(JSON.parse(JSON.stringify(state.run)));
-          if (back) state.run = back;
+        if (app.mode === 'run' && current()) {
+          const back = R.restore(JSON.parse(JSON.stringify(current())));
+          if (back) setCurrent(back);
           persist();
         }
         toMenu();
@@ -983,16 +1127,16 @@
       if (el.dataset.pick) pick(el.dataset.pick);
       else if (el.dataset.runPick) {
         SW.audio.play('click');
-        R.chooseOpponent(state.run, el.dataset.runPick);
+        R.chooseOpponent(current(), el.dataset.runPick);
         persist();
         startRunFight();
       } else if (el.dataset.runSeason) {
         SW.audio.play('click');
-        R.chooseSeasoning(state.run, el.dataset.runSeason);
+        R.chooseSeasoning(current(), el.dataset.runSeason);
         persist();
         log.event('seasoning_pick', { id: el.dataset.runSeason });
         renderRun();
-      } else onAction(el.dataset.action);
+      } else onAction(el.dataset.action, el);
     });
 
     window.addEventListener('keydown', (e) => {

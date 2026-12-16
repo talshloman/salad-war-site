@@ -1,4 +1,5 @@
-// Saved state on this device: settings, the run in progress, simple stats.
+// Saved state on this device: settings, the run in progress, today's challenge,
+// the recipe book, simple stats.
 // One versioned object, so a future update can migrate old saves instead of
 // breaking them. Works with any localStorage-like object (tests pass a fake).
 (function (SW) {
@@ -14,6 +15,8 @@
       v: VERSION,
       settings: { lang: 'he', muted: false, level: 'normal', analytics: true, graphics: 'auto', slow3d: false, speed: 1 },
       run: null,
+      daily: null,
+      book: {},
       stats: { runsStarted: 0, runsWon: 0, runsLost: 0, fightsWon: 0, bestLevel: null },
     };
   }
@@ -50,6 +53,8 @@
     if (SPEEDS.includes(s.speed)) out.settings.speed = s.speed;
     if (LEVELS.includes(s.level)) out.settings.level = s.level;
     out.run = data.run && SW.run ? SW.run.restore(data.run) : null;
+    out.daily = data.daily && SW.daily ? SW.daily.restore(data.daily) : null;
+    if (SW.recipes) out.book = SW.recipes.restore(data.book);
     const st = data.stats || {};
     for (const k of ['runsStarted', 'runsWon', 'runsLost', 'fightsWon']) out.stats[k] = count(st[k]);
     if (LEVELS.includes(st.bestLevel)) out.stats.bestLevel = st.bestLevel;

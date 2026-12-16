@@ -40,26 +40,30 @@
   }
 
   function createRun(opts) {
-    const { fighter, level } = opts;
+    // daily: a date. That day decides everything else (daily.js).
+    const day = opts.daily ? SW.daily.plan(opts.daily) : null;
+    if (opts.daily && !day) throw new Error('Not a date: ' + opts.daily);
+    const { fighter, level } = day || opts;
     if (!SW.FIGHTERS[fighter]) throw new Error('Unknown fighter: ' + fighter);
     if (!SW.FIGHTS_FOR_LEVEL[level]) throw new Error('Unknown level: ' + level);
-    const seed = (opts.seed === undefined ? Date.now() : opts.seed) >>> 0;
+    const seed = (day ? day.seed : opts.seed === undefined ? Date.now() : opts.seed) >>> 0;
     const run = {
       v: VERSION,
       seed,
       rng: seed || 1,
       fighter,
       level,
-      fightsTotal: SW.FIGHTS_FOR_LEVEL[level],
+      fightsTotal: day ? day.fights : SW.FIGHTS_FOR_LEVEL[level],
       fightsWon: 0,
       bowl: [],
       seasonings: [],
-      boss: SW.BOSS_FOR_LEVEL[level],
+      boss: day ? day.boss : SW.BOSS_FOR_LEVEL[level],
       phase: 'chooseOpponent',
       offer: [],
       current: null,
       history: [],
     };
+    if (day) Object.assign(run, { daily: day.date, score: 0 });
     offerOpponents(run);
     return run;
   }
@@ -200,10 +204,13 @@
       if (obj.current !== null && !foe(obj.current)) return null;
       if (!Array.isArray(obj.history) || obj.history.length > 50) return null;
       if (!obj.history.every((h) => h && foe(h.opponent) && typeof h.won === 'boolean')) return null;
-      if (obj.fightsTotal !== SW.FIGHTS_FOR_LEVEL[obj.level]) return null;
+      const day = obj.daily === undefined ? null : SW.daily.plan(obj.daily);
+      if (obj.daily !== undefined && !(day && obj.fighter === day.fighter && obj.level === day.level && obj.seed === day.seed)) return null;
+      if (day && !(Number.isInteger(obj.score) && obj.score >= 0 && obj.score <= SW.daily.MAX_SCORE)) return null;
+      if (obj.fightsTotal !== (day ? day.fights : SW.FIGHTS_FOR_LEVEL[obj.level])) return null;
       if (!Number.isInteger(obj.seed) || !Number.isInteger(obj.rng)) return null;
       if (!Number.isInteger(obj.fightsWon) || obj.fightsWon < 0 || obj.fightsWon > obj.fightsTotal) return null;
-      if (obj.boss !== SW.BOSS_FOR_LEVEL[obj.level]) return null;
+      if (obj.boss !== (day ? day.boss : SW.BOSS_FOR_LEVEL[obj.level])) return null;
       const run = JSON.parse(JSON.stringify(obj));
       // A fight cannot be resumed mid-way: treat it as not started yet.
       if (run.phase === 'fight') {

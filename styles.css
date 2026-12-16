@@ -555,7 +555,7 @@ kbd {
 }
 @media (max-height: 520px) and (orientation: landscape) {
   /* The bowl is information, so if it grows it scrolls by itself and the buttons stay in view. */
-  .bowl-card { max-height: calc(100vh - 136px); max-height: calc(100dvh - 136px); overflow-y: auto; }
+  .bowl-card { max-height: calc(100vh - 152px); max-height: calc(100dvh - 152px); overflow-y: auto; }
   #screen-run .boss-card { padding: 6px 14px; display: grid; grid-template-columns: auto 1fr; gap: 2px 14px; max-width: 480px; }
   #screen-run .boss-card svg { grid-row: 1 / span 4; align-self: center; }
   #screen-run .boss-card .btn { grid-column: 1 / -1; justify-self: center; }
@@ -586,7 +586,7 @@ kbd {
 @media (max-height: 275px) and (orientation: landscape) {
   #screen-run .run-progress { display: none; }
   #screen-run .fighter svg, #screen-run .end-card svg, #screen-run .boss-card svg { width: 42px; }
-  .bowl-card { max-height: calc(100vh - 96px); max-height: calc(100dvh - 96px); }
+  .bowl-card { max-height: calc(100vh - 108px); max-height: calc(100dvh - 108px); }
   #screen-run .boss-card .quote, #screen-run .boss-card .mult { font-size: 13px; }
 }
 @media (max-height: 275px) and (orientation: landscape) and (max-width: 620px) {
@@ -599,4 +599,103 @@ kbd {
   #screen-run .boss-card h3 { font-size: 16px; }
   #screen-run .boss-card .mult { padding: 0 8px; border-width: 2px; }
   #screen-run .boss-card .btn { font-size: 14px; padding: 4px 14px; }
+}
+
+/* ---------- Daily challenge and recipe book ---------- */
+.daily-duel { display: flex; gap: 16px; justify-content: center; }
+.duel-side {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 190px;
+  padding: 10px;
+  border: 4px solid var(--ink);
+  border-radius: 28px;
+}
+.duel-side svg { width: 110px; height: 110px; }
+.duel-side .name { font-size: 20px; font-weight: 800; }
+.duel-side .role { font-size: 15px; }
+.daily-best { margin: 0; font-size: 20px; font-weight: 700; }
+.end-card p { margin: 0; }
+.end-card .points { font-size: 24px; font-weight: 800; }
+.end-card .news { font-weight: 700; }
+.book {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 10px;
+  width: min(100%, 1000px);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  text-align: start;
+}
+.recipe { display: flex; gap: 10px; align-items: center; padding: 8px 12px; background: var(--card); border: 3px solid var(--ink); border-radius: 18px; }
+.recipe.is-locked { background: transparent; border-style: dashed; }
+.recipe .icon { font-size: 34px; line-height: 1; }
+.recipe b, .recipe .how, .recipe .times { display: block; }
+.recipe .how, .recipe .times { font-size: 14px; color: var(--ink-2); }
+#screen-book { justify-content: flex-start; }
+
+@media (max-height: 520px) and (orientation: landscape) {
+  #screen-daily { gap: 6px; padding-top: 8px; padding-bottom: 8px; }
+  #screen-daily h2, #screen-book h2 { font-size: 22px; }
+  #screen-daily .hint, #screen-book .hint { font-size: 14px; min-height: 0; }
+  #screen-daily .run-progress { font-size: 13px; padding: 1px 12px; }
+  #screen-daily .btn, #screen-book .btn { font-size: 16px; padding: 6px 18px; border-width: 3px; box-shadow: 0 3px 0 var(--ink); }
+  #screen-daily .btn-ghost { box-shadow: none; }
+  .duel-side { display: grid; grid-template-columns: auto auto; column-gap: 10px; align-items: center; width: auto; min-width: 170px; padding: 4px 14px; border-width: 3px; border-radius: 18px; text-align: start; }
+  .duel-side svg { width: 64px; height: 64px; grid-row: 1 / span 2; }
+  .duel-side .name { font-size: 16px; align-self: end; }
+  .duel-side .role { font-size: 13px; align-self: start; }
+  .daily-best { font-size: 15px; }
+  .end-card .points { font-size: 18px; }
+  .end-card .news { font-size: 13px; }
+  .end-card .row { gap: 8px; }
+  .end-card { gap: 4px; }
+}
+@media (max-height: 310px) and (orientation: landscape) {
+  #screen-daily { gap: 4px; padding-top: 4px; padding-bottom: 4px; }
+  #screen-daily .hint { font-size: 12px; }
+  .duel-side svg { width: 44px; height: 44px; }
+}
+@media (max-height: 275px) and (orientation: landscape) {
+  #screen-daily .run-progress { display: none; }
+}
+.screen .hint, .run-progress { flex-shrink: 0; }
+/* The list scrolls by itself, so the way back is always in view. */
+.book { flex: 0 1 auto; min-height: 0; overflow-y: auto; padding: 4px; }
+.book:focus-visible { outline: 4px solid #2F7A3D; border-radius: 18px; }
+.recipe.is-locked .icon { width: 34px; text-align: center; font-weight: 800; color: var(--ink-2); }
+@media (max-height: 520px) and (orientation: landscape) {
+  #screen-book { gap: 6px; padding-top: 8px; padding-bottom: 8px; }
+  #screen-run .end-card { display: grid; grid-template-columns: auto auto; gap: 2px 14px; align-items: center; justify-content: center; max-width: 480px; }
+  #screen-run .end-card svg { grid-row: 1 / span 3; }
+  #screen-run .end-card > :not(svg) { grid-column: 2; }
+}
+@media (max-height: 310px) and (orientation: landscape) {
+  #menu-record, #screen-book .hint { display: none; }
+  .menu-main { gap: 6px; }
+  .menu-main .menu-buttons { gap: 6px; }
+  .menu-main .btn { font-size: 14px; padding: 4px 11px; }
+  .menu-main .chip-btn { font-size: 12px; padding: 2px 8px; }
+  #screen-menu { padding-top: 6px; padding-bottom: 6px; }
+  #screen-run .end-card .news { font-size: 12px; }
+}
+@media (max-height: 275px) and (orientation: landscape) {
+  .menu-main .difficulty { font-size: 12px; padding-bottom: 2px; }
+  .menu-main .btn { font-size: 13px; padding: 3px 9px; }
+  .menu-main, .menu-main .menu-buttons { gap: 4px; }
+}
+/* A phone held upright: the whole menu without scrolling. */
+@media (max-width: 520px) and (orientation: portrait) {
+  #screen-menu { gap: 10px; padding-top: 12px; padding-bottom: 12px; }
+  #screen-menu .hero svg { width: 60px; }
+  #screen-menu .lead { font-size: 16px; }
+  #screen-menu .btn { font-size: 17px; padding: 8px 18px; }
+  #screen-menu .menu-buttons, #screen-menu .row { gap: 10px; }
+  #screen-menu .chip-btn { font-size: 14px; padding: 4px 12px; }
+}
+@media (max-height: 275px) and (orientation: landscape) {
+  #screen-run .end-card { padding: 5px 12px; }
+  #screen-run .end-card .btn { font-size: 14px; padding: 4px 12px; }
 }
