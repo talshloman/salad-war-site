@@ -27,7 +27,8 @@
     return ms / 86400000;
   }
 
-  // Fighters and bosses take turns, so neighbouring days always differ.
+  // Fighters and bosses take turns, so neighbouring days always differ. The boss moves
+  // one extra step after every round of fighters, so everyone gets to meet every boss.
   function plan(date) {
     const day = dayNumber(date);
     if (day === null) return null;
@@ -40,7 +41,7 @@
       level: LEVEL,
       fights: FIGHTS,
       fighter: SW.FIGHTER_IDS[day % SW.FIGHTER_IDS.length],
-      boss: bosses[day % bosses.length],
+      boss: bosses[(day + Math.floor(day / SW.FIGHTER_IDS.length)) % bosses.length],
     };
   }
 

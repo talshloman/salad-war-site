@@ -161,8 +161,15 @@
     };
   }
 
+  // In the middle of a dig: below the floor, where nothing reaches.
+  function under(f) {
+    const sp = f.def.special;
+    return f.action === 'special' && sp.kind === 'dig' && f.actionTime >= sp.startup && f.actionTime < sp.startup + sp.active;
+  }
+
   function hurtbox(f) {
     const b = f.def.box;
+    if (under(f)) return { x1: f.x, x2: f.x, y1: C.H * 2, y2: C.H * 2 };
     return { x1: f.x - b.w / 2, x2: f.x + b.w / 2, y1: f.y - b.h, y2: f.y };
   }
 
@@ -290,6 +297,7 @@
       target.burnTick = 0;
     }
     if (hit.slow) target.slow = hit.slow;
+    if (hit.sour) target.specialCd = Math.min(target.def.special.cd * target.mods.cd, target.specialCd + hit.sour);
     s.hitstop = C.HITSTOP;
     s.events.push({ type: 'hit', target: target.side, dmg: total, x: hx, y: hy, color: attacker.def.color, kind: hit.kind, combo: target.combo, counter });
     if (target.hp <= 0) knockOut(s, target, dir);
@@ -341,6 +349,26 @@
     if (f.actionTime >= end + C.AIR_RECOVERY) endAction(f);
   }
 
+  // Down, along under the floor to just in front of the opponent, and up with a blow.
+  function updateDig(s, f, o, t, dt) {
+    const sp = f.def.special;
+    const up = sp.startup + sp.active;
+    if (under(f)) {
+      const there = o.x0 - f.facing * touching(f, o) - f.x;
+      const speed = sp.speed * f.mods.speed;
+      f.vx = t < up - sp.lock ? Math.max(-speed, Math.min(speed, there * 12)) : 0;
+    } else if (t >= up) {
+      if (!f.specialFired) {
+        f.specialFired = true;
+        s.events.push({ type: 'digOut', owner: f.side, x: f.x, y: f.y });
+      }
+      if (!f.hitDone && t < up + sp.strike) {
+        s.strikes.push({ f, o, hit: { dmg: sp.dmg, knock: sp.knock, kind: 'dig' }, box: () => strikebox(f, sp.reach) });
+      }
+      brake(s, f, 10, dt);
+    }
+  }
+
   function updateSpecial(s, f, o, dt, mul) {
     const sp = f.def.special;
     f.actionTime += dt * mul;
@@ -367,6 +395,28 @@
       if (!f.hitDone && t >= sp.startup && t < sp.startup + sp.active) {
         s.strikes.push({ f, o, hit: { dmg: sp.dmg, knock: sp.knock, burn: sp.burn, kind: 'flame' }, box: () => strikebox(f, sp.reach) });
       }
+    } else if (sp.kind === 'brine') {
+      if (!f.specialFired && t >= sp.startup) {
+        f.specialFired = true;
+        s.projectiles.push({
+          owner: f.side,
+          kind: 'brine',
+          x: f.x + f.facing * (f.def.box.w / 2 + 8),
+          y: f.y - f.def.box.h * 0.7,
+          vx: f.facing * sp.speed,
+          vy: -sp.up,
+          g: sp.g,
+          dir: f.facing,
+          r: sp.r,
+          life: 3,
+          stay: sp.stay,
+          puddle: sp.puddle,
+          hit: { dmg: sp.dmg, knock: sp.knock, sour: sp.sour, kind: 'brine', ranged: true },
+        });
+        s.events.push({ type: 'shoot', owner: f.side, kind: 'brine' });
+      }
+    } else if (sp.kind === 'dig') {
+      updateDig(s, f, o, t, dt);
     } else if (sp.kind === 'roll') {
       if (t >= sp.startup && t < sp.startup + sp.active) {
         f.vx = f.facing * sp.speed * mul * f.mods.speed;
@@ -455,7 +505,7 @@
       if (s.grip && f.onGround) brake(s, f, s.grip, dt); // punches slide too
       updateAttack(s, f, o, input, dt, mul);
     } else if (f.action === 'special') {
-      if (s.grip && f.onGround && d.special.kind !== 'roll') brake(s, f, s.grip, dt);
+      if (s.grip && f.onGround && d.special.kind !== 'roll' && d.special.kind !== 'dig') brake(s, f, s.grip, dt);
       updateSpecial(s, f, o, dt, mul);
     } else {
       // Before anything else: after someone jumped over, the first punch must go the right way.
@@ -486,7 +536,7 @@
         }
         f.action = !f.onGround ? 'jump' : dir !== 0 ? 'walk' : 'idle';
         if (input.attackPressed && (f.onGround || !f.airDone)) startAttack(s, f);
-        else if (input.specialPressed && f.specialCd <= 0) startSpecial(s, f);
+        else if (input.specialPressed && f.specialCd <= 0 && (f.onGround || d.special.kind !== 'dig')) startSpecial(s, f);
       }
     }
 
@@ -526,7 +576,7 @@
 
   // Bodies may not overlap; push both apart, then fix anyone shoved into a wall.
   function separate(a, b) {
-    if (a.ko || b.ko) return;
+    if (a.ko || b.ko || under(a) || under(b)) return;
     const minD = touching(a, b);
     const tall = Math.min(a.def.box.h, b.def.box.h) * 0.6; // higher than this: passing over
     for (let pass = 0; pass < 2; pass++) {
@@ -543,14 +593,26 @@
     }
   }
 
+  // A puddle catches feet on the floor, not the width of the body: even the slow ones can jump it.
+  function touches(p, f) {
+    if (p.kind !== 'puddle') return circleHitsBox(p, hurtbox(f));
+    return !under(f) && f.y > C.GROUND - 8 && Math.abs(f.x - p.x) < f.def.box.w * 0.3 + p.r;
+  }
+
   function updateProjectiles(s, dt) {
     for (const p of s.projectiles) {
+      if (p.g) p.vy += p.g * dt;
       p.x += p.vx * dt;
       p.y += p.vy * dt;
       p.life -= dt;
+      if (p.g && p.y >= C.GROUND - p.r) {
+        // Splashed on the floor: a puddle to jump over, or not to step in.
+        Object.assign(p, { kind: 'puddle', y: C.GROUND, vx: 0, vy: 0, g: 0, r: p.puddle, life: p.stay });
+        s.events.push({ type: 'splash', x: p.x, y: p.y });
+      }
       const target = s.fighters[1 - p.owner];
-      if (!p.dead && !target.ko && circleHitsBox(p, hurtbox(target))) {
-        applyHit(s, s.fighters[p.owner], target, p.hit, p.x - Math.sign(p.vx) * 100);
+      if (!p.dead && !target.ko && touches(p, target)) {
+        applyHit(s, s.fighters[p.owner], target, p.hit, p.x - (p.dir || Math.sign(p.vx)) * 100);
         p.dead = true;
       }
       if (p.life <= 0 || p.x < -60 || p.x > C.W + 60) p.dead = true;
@@ -571,7 +633,7 @@
   function pinHits(s, f, pin) {
     const r = s.pinRule;
     // Forgiving: only the middle of the body counts, and the feet just have to clear most of it.
-    if (f.ko || Math.abs(f.x - pin.x) > f.def.box.w * 0.3 + r.r || f.y < C.GROUND - r.r * 1.7) return;
+    if (f.ko || under(f) || Math.abs(f.x - pin.x) > f.def.box.w * 0.3 + r.r || f.y < C.GROUND - r.r * 1.7) return;
     pin.done[f.side] = true;
     const dmg = r.dmg * f.mods.taken;
     const x = pin.x;
@@ -738,5 +800,5 @@
     return s.events;
   }
 
-  SW.engine = { C, ARENAS, WORLDS, NO_INPUT, NO_MODS, createMatch, step, hurtbox, strikebox, airbox, blow, overlaps, lookup };
+  SW.engine = { C, ARENAS, WORLDS, NO_INPUT, NO_MODS, createMatch, step, under, hurtbox, strikebox, airbox, blow, overlaps, lookup };
 })((globalThis.SW = globalThis.SW || {}));

@@ -482,6 +482,62 @@
         face(g, r * 1.02, fp.y, def, fp.x);
         return g;
       },
+      carrot(def, s, mats) {
+        const g = new T.Group();
+        const r = def.bodyHalfW * s;
+        const y = (ay) => (def.baseY - ay) * s; // art height -> local height
+        mats.main.color.set('#FF9F3D'); // the body faces down, away from the light
+        // Half widths from the tip to the shoulders, as in the drawing.
+        const pts = [[0.01, 196], [0.16, 190], [0.5, 162], [0.8, 124], [0.97, 94], [1, 82], [0.93, 68], [0.7, 58], [0.35, 54], [0.001, 53]].map(([w, ay]) => new T.Vector2(w * r, y(ay)));
+        g.add(part(new T.LatheGeometry(new T.SplineCurve(pts).getPoints(40).map((p) => new T.Vector2(Math.max(0.001, p.x), p.y)), 28), mats.main, { thick: true }));
+        const dark = toon('#C4650F');
+        for (const [ay, w, a] of [[122, 0.8, 0.9], [134, 0.71, -0.5], [156, 0.53, 0.5], [172, 0.38, -0.1]]) {
+          const line = part(new T.TorusGeometry(w * r, r * 0.03, 5, 8, 0.6), dark, { ink: false, shadow: false });
+          line.position.y = y(ay);
+          line.rotation.set(Math.PI / 2, 0, a + 0.9);
+          g.add(line);
+        }
+        const green = toon('#3FA34D');
+        for (let i = 0; i < 5; i++) {
+          const a = (i / 5) * Math.PI * 2;
+          const leaf = part(new T.ConeGeometry(r * 0.2, r * 1.15, 6), green, { shadow: false });
+          const lean = i ? 0.5 : 0;
+          leaf.position.set(Math.cos(a) * r * 0.4 * (lean ? 1 : 0), y(30), Math.sin(a) * r * 0.3 * (lean ? 1 : 0));
+          leaf.rotation.set(Math.sin(a) * lean, 0, -Math.cos(a) * lean);
+          g.add(leaf);
+        }
+        face(g, r * 0.95, y(98), def);
+        return g;
+      },
+      pickle(def, s, mats) {
+        const g = new T.Group();
+        const r = def.bodyHalfW * s;
+        const y = (ay) => (def.baseY - ay) * s;
+        const body = part(new T.CapsuleGeometry(r, (148 - 92) * s + r * 0.1, 10, 28), mats.main, { thick: true });
+        body.position.y = y(118);
+        g.add(body);
+        const bump = toon('#5B7F24');
+        const bumpGeom = new T.SphereGeometry(r * 0.11, 8, 6);
+        for (let i = 0; i < 18; i++) {
+          const a = i * 2.4 + 1.9;
+          const ay = 80 + ((i * 37) % 88);
+          const front = Math.sin(a) > 0.2 && ay < 138; // keep the face clean
+          if (front) continue;
+          const b = part(bumpGeom, bump, { ink: false, shadow: false });
+          b.position.set(Math.cos(a) * r * 0.97, y(ay), Math.sin(a) * r * 0.97);
+          g.add(b);
+        }
+        // The lid of the jar, as a hat.
+        const red = toon('#E5412D');
+        const lid = part(new T.CylinderGeometry(r * 0.92, r * 0.92, 24 * s, 24), red);
+        lid.position.y = y(50);
+        g.add(lid);
+        const top = part(new T.CylinderGeometry(r * 0.76, r * 0.84, 10 * s, 24), red);
+        top.position.y = y(33);
+        g.add(top);
+        face(g, r, y(112), def);
+        return g;
+      },
     };
 
     // Anyone without a 3D body (the bosses, for now) is a cardboard cut-out.
@@ -551,7 +607,7 @@
       const top = d.baseY; // art y of the feet: local y = (baseY - ay) * s
       const L = (ax, ay, z, out) => out.set((ax - 100) * s, (top - ay) * s, z);
 
-      v.root.position.set(wx(f.x), wy(f.y), 0);
+      v.root.position.set(wx(f.x), wy(f.y) - (P.sink || 0) * (d.baseY - d.bodyTop || 0) * s, 0);
       v.root.scale.x = f.facing;
       v.pivot.rotation.z = 0;
       v.pivot.position.y = (d.baseY - d.bodyCy) * s;
@@ -674,8 +730,18 @@
           m.position.y = i * 0.08;
           g.add(m);
         }
+      } else if (p.kind === 'puddle') {
+        const m = new T.Mesh(new T.CylinderGeometry(p.r * 1.8 * U, p.r * 1.9 * U, 0.03, 24), toon('#C3DA55'));
+        m.scale.z = 0.6;
+        m.position.y = 0.02;
+        m.receiveShadow = true;
+        g.add(m);
+        const rim = new T.Mesh(new T.CylinderGeometry(p.r * 1.98 * U, p.r * 2.02 * U, 0.015, 24), new T.MeshBasicMaterial({ color: INK }));
+        rim.scale.z = 0.62;
+        rim.position.y = 0.01;
+        g.add(rim);
       } else {
-        const color = p.kind === 'tears' ? '#9ED8F7' : '#E5412D';
+        const color = p.kind === 'tears' ? '#9ED8F7' : p.kind === 'brine' ? '#C3DA55' : '#E5412D';
         const m = part(new T.SphereGeometry(p.r * U * 1.2, 16, 12), toon(color), { thick: true });
         if (p.kind === 'tears') m.scale.set(1, 1.3, 1);
         g.add(m);
@@ -701,8 +767,12 @@
         }
         const m = shots[i];
         m.position.set(wx(p.x), wy(p.y), 0);
+        if (p.kind === 'puddle') {
+          m.rotation.z = 0;
+          continue;
+        }
         m.rotation.z -= Math.sign(p.vx) * dt * (p.kind === 'wave' ? 2 : 8);
-        if (!reduceMotion && Math.random() < 0.5) emit(wx(p.x), wy(p.y), 0, -Math.sign(p.vx) * 0.6, 0.3, 0, p.kind === 'tears' ? '#CDEEFF' : p.kind === 'wave' ? '#FFFFFF' : '#F58A78', 0.035, 0.3, 0);
+        if (!reduceMotion && Math.random() < 0.5) emit(wx(p.x), wy(p.y), 0, -Math.sign(p.vx) * 0.6, 0.3, 0, p.kind === 'tears' ? '#CDEEFF' : p.kind === 'brine' ? '#DDEB8C' : p.kind === 'wave' ? '#FFFFFF' : '#F58A78', 0.035, 0.3, 0);
       }
     }
 
@@ -798,6 +868,11 @@
           if (v) v.squashV -= 4;
         } else if (e.type === 'clash') {
           burst(e.x, e.y, '#FFFFFF', 16, 320, 6);
+        } else if (e.type === 'digOut') {
+          burst(e.x, e.y, '#8A5A34', 26, 380, 7);
+          kick(0.07, 0.15);
+        } else if (e.type === 'splash') {
+          burst(e.x, e.y, '#C3DA55', 14, 220, 5);
         }
       }
     }
@@ -823,6 +898,7 @@
             emit(mouthX, y + 0.35, 0.1, f.facing * v, (Math.random() - 0.3) * 0.8, (Math.random() - 0.5) * 0.6, Math.random() < 0.5 ? '#FFD23F' : '#FF7A1A', 0.07 + Math.random() * 0.05, 0.32, 0.5);
           }
         }
+        if (SW.engine.under(f) && Math.random() < dt * 50) emit(x + (Math.random() - 0.5) * 0.7, 0.05, 0.2, (Math.random() - 0.5) * 1.5, 1.8, 0.4, '#8A5A34', 0.06, 0.4);
         if (f.action === 'walk' && f.onGround && Math.random() < dt * 6) emit(x, 0.03, 0, -f.facing * 0.4, 0.3, 0, world.dust, 0.04, 0.35, 0);
       }
     }

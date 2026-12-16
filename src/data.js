@@ -116,6 +116,67 @@
         '<circle cx="85" cy="128" r="4.5" fill="#2B2118"/><circle cx="125" cy="128" r="4.5" fill="#2B2118"/>' +
         '<g fill="none" stroke="#2B2118" stroke-width="5" stroke-linecap="round"><path d="M68 112q12-9 24 0M108 112l24 4"/><path d="M88 154q14 8 26-5"/></g>',
     },
+    carrot: {
+      id: 'carrot',
+      flavor: 'sweet',
+      color: '#F08A24',
+      chip: '#FBD9B0',
+      hp: 95,
+      speed: 270,
+      jump: 980,
+      box: { w: 82, h: 146 },
+      punch: { dmg: 7, startup: 0.065, active: 0.1, recovery: 0.15, reach: 57, knock: 220 },
+      // Under the ground nothing can touch it. It stops moving a moment (lock) before it
+      // comes up, and the leaves show where: time to walk away, jump or block.
+      special: { kind: 'dig', cd: 4, startup: 0.22, active: 0.75, lock: 0.26, strike: 0.14, total: 1.22, dmg: 12, speed: 620, reach: 48, knock: 420 },
+      stats: { hp: 2, speed: 4, power: 3 },
+      baseY: 213,
+      bodyTop: 54, // what stays above this is leaves
+      bodyCy: 112,
+      bodyHalfW: 46,
+      limbW: 8,
+      legs: [{ hip: [88, 166], foot: [80, 205] }, { hip: [112, 166], foot: [120, 205] }],
+      arms: [{ sh: [58, 112], hand: [34, 92] }, { sh: [142, 112], hand: [167, 96] }],
+      body:
+        '<g stroke="#2B2118" stroke-width="4" stroke-linejoin="round"><path d="M96 62C70 50 62 34 66 18C84 22 96 38 100 60Z" fill="#3E9B4F"/><path d="M104 62C130 50 138 34 134 18C116 22 104 38 100 60Z" fill="#3E9B4F"/><path d="M100 64C86 42 88 22 100 8C112 22 114 42 100 64Z" fill="#57B866"/></g>' +
+        '<path d="M54 84C54 60 76 54 100 54C124 54 146 60 146 84C146 122 124 168 108 190C104 196 96 196 92 190C76 168 54 122 54 84Z" fill="#F08A24" stroke="#2B2118" stroke-width="5" stroke-linejoin="round"/>' +
+        '<path d="M66 78q2-10 14-13" fill="none" stroke="#FFC078" stroke-width="7" stroke-linecap="round"/>' +
+        '<g fill="none" stroke="#C4650F" stroke-width="4" stroke-linecap="round"><path d="M62 124q8 4 16 2M136 132q-8 4-16 2M80 156q7 4 14 2M116 170q-6 3-11 1"/></g>' +
+        '<g fill="#FFFFFF" stroke="#2B2118" stroke-width="4"><circle cx="82" cy="94" r="10"/><circle cx="118" cy="94" r="10"/></g>' +
+        '<circle cx="85" cy="96" r="4.5" fill="#2B2118"/><circle cx="121" cy="96" r="4.5" fill="#2B2118"/>' +
+        '<g fill="none" stroke="#2B2118" stroke-width="5" stroke-linecap="round"><path d="M70 78l20 7M132 78l-20 7"/></g>' +
+        '<path d="M84 116q16 12 32 0z" fill="#7A2E2E" stroke="#2B2118" stroke-width="4" stroke-linejoin="round"/><path d="M94 117v7h12v-7z" fill="#FFFFFF" stroke="#2B2118" stroke-width="3"/>',
+    },
+    pickle: {
+      id: 'pickle',
+      flavor: 'sour',
+      color: '#7FA63B',
+      chip: '#DDE9A8',
+      hp: 100,
+      speed: 225,
+      jump: 950,
+      box: { w: 88, h: 148 },
+      punch: { dmg: 7, startup: 0.083, active: 0.1, recovery: 0.175, reach: 60, knock: 250 },
+      // A splash in an arc. What misses stays on the floor as a puddle (stay). sour: seconds
+      // added to the wait for the opponent's special.
+      special: { kind: 'brine', cd: 3.6, startup: 0.18, total: 0.45, dmg: 8, speed: 450, up: 430, g: 1600, r: 13, stay: 4, puddle: 20, knock: 140, sour: 1.5 },
+      stats: { hp: 3, speed: 2, power: 3 },
+      baseY: 213,
+      bodyCy: 116,
+      bodyHalfW: 46,
+      limbW: 8,
+      legs: [{ hip: [84, 182], foot: [78, 205] }, { hip: [116, 182], foot: [122, 205] }],
+      arms: [{ sh: [57, 124], hand: [32, 146] }, { sh: [143, 124], hand: [168, 106] }],
+      body:
+        '<path d="M54 92C54 60 72 44 100 44C128 44 146 60 146 92V142C146 174 128 192 100 192C72 192 54 174 54 142Z" fill="#7FA63B" stroke="#2B2118" stroke-width="5" stroke-linejoin="round"/>' +
+        '<path d="M66 84V130" fill="none" stroke="#A9CB62" stroke-width="8" stroke-linecap="round"/>' +
+        '<g fill="#5B7F24"><ellipse cx="82" cy="158" rx="6" ry="4.5"/><ellipse cx="112" cy="172" rx="6" ry="4.5"/><ellipse cx="130" cy="150" rx="5" ry="4"/><ellipse cx="134" cy="124" rx="4.5" ry="4"/><ellipse cx="74" cy="142" rx="4.5" ry="3.5"/><ellipse cx="102" cy="78" rx="4.5" ry="3.5"/></g>' +
+        '<g stroke="#2B2118" stroke-width="4" stroke-linejoin="round"><rect x="60" y="34" width="80" height="24" rx="6" fill="#E5412D"/><rect x="66" y="24" width="68" height="13" rx="6" fill="#F0705F"/></g>' +
+        '<path d="M76 40v12M92 40v12M108 40v12M124 40v12" stroke="#A82A1A" stroke-width="4" stroke-linecap="round"/>' +
+        '<g fill="#FFFFFF" stroke="#2B2118" stroke-width="4"><circle cx="82" cy="102" r="11"/><circle cx="120" cy="102" r="11"/></g>' +
+        '<circle cx="85" cy="105" r="5" fill="#2B2118"/><circle cx="123" cy="105" r="5" fill="#2B2118"/>' +
+        '<g fill="none" stroke="#2B2118" stroke-width="5" stroke-linecap="round"><path d="M70 86l20 3M132 84l-20 5"/><path d="M86 132q5-7 10 0t10 0t10 0"/></g>',
+    },
   };
 
   // The five tastes a salad can have. Colours are for chips and the bowl.

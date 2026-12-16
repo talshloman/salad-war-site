@@ -709,6 +709,7 @@
         case 'hit': {
           SW.audio.play(e.kind === 'finisher' ? 'finisher' : e.kind === 'kick' || e.kind === 'headbutt' ? 'kick' : 'hit');
           const by = 1 - e.target;
+          if (e.kind === 'brine') renderer.callout(e.target, t('callout.sour'), '#DDEB8C');
           if (e.counter) {
             SW.audio.play('counter');
             renderer.callout(by, t('callout.counter'), '#FF9F1C');
@@ -763,7 +764,7 @@
           SW.audio.play('jump');
           break;
         case 'special':
-          SW.audio.play(e.kind === 'flame' ? 'flame' : e.kind === 'roll' ? 'roll' : 'shoot');
+          SW.audio.play(e.kind === 'flame' ? 'flame' : e.kind === 'roll' || e.kind === 'dig' ? 'roll' : 'shoot');
           break;
         case 'burn':
           SW.audio.play('burn');
@@ -892,6 +893,8 @@
       <li>${t('help.tip.kick')}</li>
       <li>${t('help.tip.counter')}</li>
       <li>${t('help.tip.armor')}</li>
+      <li>${t('help.tip.dig')}</li>
+      <li>${t('help.tip.puddle')}</li>
       <li>${t('help.tip.special')}</li>
       <li>${t('help.tip.time')}</li>
       <li>${t('help.tip.worlds')}</li>

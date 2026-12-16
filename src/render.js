@@ -96,6 +96,11 @@
           P.rot = f.actionTime < sp.startup ? -0.15 : k * Math.PI * 4;
           P.hands[0] = [70, d.bodyCy + 10];
           P.hands[1] = [130, d.bodyCy + 10];
+        } else if (sp.kind === 'dig') {
+          // Down into the ground until only the leaves show, and up in a leap.
+          const up = sp.startup + sp.active;
+          P.sink = f.actionTime < up ? clamp01(f.actionTime / sp.startup) : 1 - clamp01((f.actionTime - up) / 0.07);
+          P.hands = [[back.sh[0] - 8, back.sh[1] - 62], [front.sh[0] + 18, front.sh[1] - 66]];
         } else {
           P.hands[1] = [front.sh[0] + 58, front.sh[1] - 26];
           P.hands[0] = [back.hand[0] + 10, back.hand[1] - 24];
@@ -187,6 +192,11 @@
           burst(e.x, e.y, '#FF9F1C', 3, 120, 5, -200);
         } else if (e.type === 'clash') {
           burst(e.x, e.y, '#FFFFFF', 14, 300, 6, 200);
+        } else if (e.type === 'digOut') {
+          burst(e.x, e.y, '#8A5A34', 18, 340, 7);
+          kick(5, 0.15);
+        } else if (e.type === 'splash') {
+          burst(e.x, e.y, '#C3DA55', 10, 200, 5);
         } else if (e.type === 'roundStart' || e.type === 'new') {
           shownHp[0] = s.fighters[0].maxHp;
           shownHp[1] = s.fighters[1].maxHp;
@@ -646,7 +656,20 @@
       ctx.fill();
 
       ctx.save();
-      ctx.translate(f.x, f.y);
+      if (P.sink) {
+        // Dirt thrown up around the hole; whatever is below the floor is hidden.
+        ctx.fillStyle = '#8A5A34';
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.ellipse(f.x, C.GROUND + 4, d.box.w * 0.6, 12, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.rect(-100, -400, C.W + 200, C.GROUND + 404);
+        ctx.clip();
+      }
+      ctx.translate(f.x, f.y + (P.sink || 0) * (d.baseY - d.bodyTop || 0) * S);
       const k = S * (d.scale || 1);
       ctx.scale(f.facing * k, k);
       ctx.translate(-100, -d.baseY);
@@ -774,6 +797,24 @@
           ctx.beginPath();
           ctx.arc(-Math.sign(p.vx) * i * 14, Math.sin(i) * 3, p.r * (0.7 - i * 0.15), 0, Math.PI * 2);
           ctx.fill();
+        }
+      } else if (p.kind === 'puddle') {
+        ctx.fillStyle = 'rgba(190,214,80,0.9)';
+        ctx.beginPath();
+        ctx.ellipse(0, 3, p.r * 1.8, 9, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#F2F8C4';
+        ctx.beginPath();
+        ctx.ellipse(-p.r * 0.4, 1, p.r * 0.45, 2.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (p.kind === 'brine') {
+        ctx.fillStyle = '#C3DA55';
+        for (const [x, y, r] of [[0, 0, p.r], [-p.dir * 16, -4, p.r * 0.5], [-p.dir * 8, 12, p.r * 0.35]]) {
+          ctx.beginPath();
+          ctx.arc(x, y, r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
         }
       } else {
         ctx.rotate(Math.sign(p.vx) > 0 ? Math.PI / 2 : -Math.PI / 2);

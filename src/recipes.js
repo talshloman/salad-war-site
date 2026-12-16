@@ -18,6 +18,7 @@
     garlic: { icon: '🧄', fits: (run) => times(run, 'garlic') >= THREE },
     oil: { icon: '🫒', fits: (run) => times(run, 'oil') >= THREE },
     rainbow: { icon: '🌈', fits: (run, p) => SW.FLAVOR_IDS.every((f) => p.counts[f] > 0) },
+    israeli: { icon: '🥒', fits: (run) => ['tomato', 'pickle', 'onion'].every((id) => run.bowl.includes(id)) },
     copy: { icon: '👯', fits: (run) => new Set(run.bowl).size === 1 },
     loved: { icon: '❤️', fits: (run) => SW.run.verdict(SW.run.bossMultiplier(run)) === 'love' },
     against: { icon: '🙈', fits: (run) => SW.run.verdict(SW.run.bossMultiplier(run)) === 'hate' },

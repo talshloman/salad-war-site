@@ -35,11 +35,12 @@
 
     function threatened(s, me, opp) {
       for (const p of s.projectiles) {
-        if (p.owner === me.side) continue;
+        if (p.owner === me.side || p.kind === 'puddle') continue;
         const toward = Math.sign(me.x - p.x) === Math.sign(p.vx);
         if (toward && Math.abs(me.x - p.x) < 260) return 'shot';
       }
       const dist = Math.abs(opp.x - me.x);
+      if (SW.engine.under(opp) && dist < 180) return 'shot';
       if ((opp.action === 'attack' || opp.action === 'special') && opp.actionTime < 0.12 && dist < 200) return 'melee';
       return null;
     }
@@ -69,6 +70,14 @@
         return out;
       }
 
+      // A puddle on the way: over it.
+      const puddle = s.projectiles.find((p) => p.kind === 'puddle' && p.owner !== me.side && Math.sign(p.x - me.x) === Math.sign(dx) && Math.abs(p.x - me.x) < me.def.box.w / 2 + 90);
+      if (puddle && me.onGround && dist > contact && rand() < L.block) {
+        out.jumpPressed = true;
+        out[toward] = true;
+        return out;
+      }
+
       if (s.lemon && rand() < L.lemon) {
         const there = s.lemon.x - me.x;
         const side = there >= 0 ? 'right' : 'left';
@@ -82,7 +91,7 @@
 
       if (ready && rand() < L.special) {
         const ranged = sp.kind === 'juice' || sp.kind === 'tears';
-        if ((ranged && dist > 200) || (sp.kind === 'roll' && dist > 140 && dist < 520) || (sp.kind === 'flame' && dist < contact + 40)) {
+        if ((ranged && dist > 200) || (sp.kind === 'roll' && dist > 140 && dist < 520) || (sp.kind === 'flame' && dist < contact + 40) || (sp.kind === 'brine' && dist > 170 && dist < 470) || (sp.kind === 'dig' && dist > 130 && dist < 400)) {
           out.specialPressed = true;
           return out;
         }
